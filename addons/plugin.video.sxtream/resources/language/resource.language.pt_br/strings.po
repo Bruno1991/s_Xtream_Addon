@@ -1,0 +1,138 @@
+# Kodi Media Center language file
+# Addon Name: sXtream
+# Addon id: plugin.video.sxtream
+msgid ""
+msgstr ""
+"Project-Id-Version: plugin.video.sxtream\n"
+"Report-Msgid-Bugs-To: https://github.com/Bruno1991/s_Xtream_Addon\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_BR\n"
+
+# --- Menu ---
+msgctxt "#30100"
+msgid "Live TV"
+msgstr "Ao Vivo"
+
+msgctxt "#30101"
+msgid "Movies"
+msgstr "Filmes"
+
+msgctxt "#30102"
+msgid "Series"
+msgstr "Séries"
+
+msgctxt "#30103"
+msgid "Search"
+msgstr "Busca"
+
+msgctxt "#30104"
+msgid "Account"
+msgstr "Conta"
+
+msgctxt "#30105"
+msgid "Settings"
+msgstr "Configurações"
+
+msgctxt "#30106"
+msgid "All"
+msgstr "Todos"
+
+msgctxt "#30107"
+msgid "Clear catalog cache"
+msgstr "Limpar cache do catálogo"
+
+msgctxt "#30108"
+msgid "Season"
+msgstr "Temporada"
+
+msgctxt "#30110"
+msgid "Status"
+msgstr "Situação"
+
+msgctxt "#30111"
+msgid "Expires"
+msgstr "Expira em"
+
+msgctxt "#30112"
+msgid "Connections"
+msgstr "Conexões"
+
+msgctxt "#30113"
+msgid "Cache cleared."
+msgstr "Cache limpo."
+
+msgctxt "#30114"
+msgid "Sign in with ID (CPF/CNPJ)"
+msgstr "Entrar com CPF/CNPJ"
+
+# --- Messages ---
+msgctxt "#30200"
+msgid "Configure your account first (Settings)."
+msgstr "Configure sua conta primeiro (Configurações)."
+
+msgctxt "#30201"
+msgid "The panel did not return a server."
+msgstr "O painel não devolveu nenhum servidor."
+
+msgctxt "#30202"
+msgid "Account configured."
+msgstr "Conta configurada."
+
+# --- Settings ---
+msgctxt "#30010"
+msgid "Account"
+msgstr "Conta"
+
+msgctxt "#30011"
+msgid "Playback"
+msgstr "Reprodução"
+
+msgctxt "#30012"
+msgid "Advanced"
+msgstr "Avançado"
+
+msgctxt "#30020"
+msgid "Login mode"
+msgstr "Modo de login"
+
+msgctxt "#30023"
+msgid "Server (http://host:port)"
+msgstr "Servidor (http://host:porta)"
+
+msgctxt "#30024"
+msgid "Username"
+msgstr "Usuário"
+
+msgctxt "#30025"
+msgid "Password"
+msgstr "Senha"
+
+msgctxt "#30026"
+msgid "User-Agent (optional)"
+msgstr "User-Agent (opcional)"
+
+msgctxt "#30027"
+msgid "Backup server 1"
+msgstr "Servidor reserva 1"
+
+msgctxt "#30028"
+msgid "Backup server 2"
+msgstr "Servidor reserva 2"
+
+msgctxt "#30030"
+msgid "Catalog cache lifetime (hours)"
+msgstr "Validade do cache do catálogo (horas)"
+
+msgctxt "#30031"
+msgid "Hide adult content"
+msgstr "Ocultar conteúdo adulto"
+
+msgctxt "#30032"
+msgid "Play Live TV as HLS (m3u8)"
+msgstr "Tocar Ao Vivo em HLS (m3u8)"
+
+msgctxt "#30033"
+msgid "Clear catalog cache"
+msgstr "Limpar cache do catálogo"

@@ -1,0 +1,22 @@
+# Artefatos de build (gerados por scripts/build.py)
+/build/
+/repo/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Editores / SO
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Segredos (nunca versionar)
+.env
+*.pem
+*.jks
+*.keystore

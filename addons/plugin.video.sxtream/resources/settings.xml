@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="30010"><!-- Conta -->
+    <setting id="login_mode" type="enum" label="30020" values="Xtream|CPF (CRD Hub)" default="0"/>
+    <setting id="server" type="text" label="30023" default="" visible="eq(-1,0)"/>
+    <setting id="username" type="text" label="30024" default="" visible="eq(-2,0)"/>
+    <setting id="password" type="text" option="hidden" label="30025" default="" visible="eq(-3,0)"/>
+    <setting id="user_agent" type="text" label="30026" default=""/>
+    <setting id="backup_server_1" type="text" label="30027" default=""/>
+    <setting id="backup_server_2" type="text" label="30028" default=""/>
+    <setting id="device_id" type="text" default="" visible="false"/>
+  </category>
+  <category label="30011"><!-- Reprodução -->
+    <setting id="live_hls" type="bool" label="30032" default="false"/>
+    <setting id="hide_adult" type="bool" label="30031" default="true"/>
+  </category>
+  <category label="30012"><!-- Avançado -->
+    <setting id="catalog_ttl_hours" type="slider" label="30030" range="0,1,48" option="int" default="6"/>
+    <setting id="clear_cache_btn" type="action" label="30033" action="RunPlugin(plugin://plugin.video.sxtream/?action=clear_cache)"/>
+  </category>
+</settings>

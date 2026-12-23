@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="repository.sxtream"
+       name="sXtream Repository"
+       version="0.1.0"
+       provider-name="Elias Bruno Silva">
+  <extension point="xbmc.addon.repository" name="sXtream Repository">
+    <dir>
+      <info compressed="false">https://bruno1991.github.io/s_Xtream_Addon/repo/addons.xml</info>
+      <checksum>https://bruno1991.github.io/s_Xtream_Addon/repo/addons.xml.md5</checksum>
+      <datadir zip="true">https://bruno1991.github.io/s_Xtream_Addon/repo/</datadir>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="pt_BR">Repositório de atualização do sXtream para Kodi</summary>
+    <summary lang="en_GB">sXtream update repository for Kodi</summary>
+    <description lang="pt_BR">Instale este repositório para receber atualizações automáticas do addon sXtream pelo próprio Kodi.</description>
+    <description lang="en_GB">Install this repository to get automatic sXtream addon updates from within Kodi.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>
