@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+  <addon id="plugin.video.sxtream" name="sXtream" version="0.1.0" provider-name="Elias Bruno Silva">
+    <requires>
+      <import addon="xbmc.python" version="3.0.0" />
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="main.py">
+      <provides>video</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="pt_BR">Player de listas Xtream Codes para o Kodi</summary>
+      <summary lang="en_GB">Xtream Codes playlist player for Kodi</summary>
+      <description lang="pt_BR">Reproduz listas Xtream Codes (Ao Vivo, Filmes e Séries) dentro da interface do Kodi, com login por servidor/usuário/senha ou por CPF (CRD Hub). Compatível com Fire Stick e TV Box. Nenhuma lista acompanha o addon: use a sua própria conta.</description>
+      <description lang="en_GB">Plays Xtream Codes playlists (Live, Movies and Series) inside the Kodi interface, with server/user/password or CPF (CRD Hub) login. Works on Fire Stick and TV Box. No playlist ships with the addon: use your own account.</description>
+      <platform>all</platform>
+      <license>MIT</license>
+      <language>pt_BR en_GB</language>
+      <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
+      <news>v0.1.0 — primeira versão: navegação Ao Vivo/Filmes/Séries, busca, conta e login por CPF.</news>
+      <assets>
+        <icon>icon.png</icon>
+        <fanart>fanart.jpg</fanart>
+      </assets>
+    </extension>
+  </addon>
+  <addon id="repository.sxtream" name="sXtream Repository" version="0.1.0" provider-name="Elias Bruno Silva">
+    <extension point="xbmc.addon.repository" name="sXtream Repository">
+      <dir>
+        <info compressed="false">https://bruno1991.github.io/s_Xtream_Addon/repo/addons.xml</info>
+        <checksum>https://bruno1991.github.io/s_Xtream_Addon/repo/addons.xml.md5</checksum>
+        <datadir zip="true">https://bruno1991.github.io/s_Xtream_Addon/repo/</datadir>
+      </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="pt_BR">Repositório de atualização do sXtream para Kodi</summary>
+      <summary lang="en_GB">sXtream update repository for Kodi</summary>
+      <description lang="pt_BR">Instale este repositório para receber atualizações automáticas do addon sXtream pelo próprio Kodi.</description>
+      <description lang="en_GB">Install this repository to get automatic sXtream addon updates from within Kodi.</description>
+      <platform>all</platform>
+      <license>MIT</license>
+      <assets>
+        <icon>icon.png</icon>
+      </assets>
+    </extension>
+  </addon>
+</addons>

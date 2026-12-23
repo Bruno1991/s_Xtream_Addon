@@ -1,0 +1,7 @@
+v0.1.0
+- Primeira versão do addon de vídeo para Kodi.
+- Navegação Ao Vivo, Filmes e Séries (categorias + "Todos").
+- Busca por tipo, tela de Conta e limpeza de cache do catálogo.
+- Login por servidor/usuário/senha (Xtream) ou por CPF/CNPJ (CRD Hub).
+- Failover automático entre servidor principal e reservas.
+- Cache do catálogo em disco (validade configurável, padrão 6 h).
