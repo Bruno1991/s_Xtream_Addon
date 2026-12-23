@@ -108,7 +108,33 @@ def build():
     with open(addons_xml_path + ".md5", "w", encoding="utf-8") as fh:
         fh.write(md5)
     print("addons.xml md5:", md5)
+
+    write_autoindex(REPO_DIR)
     print("repo pronto em:", REPO_DIR)
+
+
+def write_autoindex(base):
+    """Gera index.html de listagem em cada pasta do repo.
+
+    O GitHub Pages não lista diretórios; sem isso o Kodi recebe 404 ao navegar
+    na fonte HTTP. O Kodi lê a listagem pelos links <a href>: subpastas levam
+    barra no fim, arquivos são o nome puro.
+    """
+    for root, dirs, files in os.walk(base):
+        dirs.sort()
+        files.sort()
+        entries = ['<a href="%s/">%s/</a>' % (d, d) for d in dirs]
+        entries += ['<a href="%s">%s</a>' % (f, f)
+                    for f in files if f != "index.html"]
+        rel = os.path.relpath(root, base).replace(os.sep, "/")
+        title = "repo/" if rel == "." else "repo/%s/" % rel
+        html = (
+            "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
+            "<title>%s</title></head><body>\n<h1>%s</h1>\n%s\n</body></html>\n"
+            % (title, title, "<br>\n".join(entries))
+        )
+        with open(os.path.join(root, "index.html"), "w", encoding="utf-8") as fh:
+            fh.write(html)
 
 
 if __name__ == "__main__":
