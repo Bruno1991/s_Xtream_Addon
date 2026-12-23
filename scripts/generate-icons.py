@@ -1,8 +1,14 @@
 # -*- coding: utf-8 -*-
 """Gera icon.png (512x512) e fanart.jpg (1280x720) dos addons.
 
-Uso: python scripts/generate-icons.py
-Requer Pillow. Sem dependência de rede nem de marcas de terceiros.
+Usa as artes oficiais do app irmão sXtream (s_Xtream_App) quando disponíveis:
+- icon: composição do ícone adaptativo (ic_launcher_bg + ic_launcher_fg);
+- fanart: o banner 16:9 oficial.
+Se as artes do app não forem encontradas, cai para uma arte desenhada simples.
+
+Uso:
+  python scripts/generate-icons.py
+  SXTREAM_APP=/caminho/para/s_Xtream_App python scripts/generate-icons.py
 """
 import os
 
@@ -11,87 +17,99 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADDONS = os.path.join(ROOT, "addons")
 
-# Paleta sXtream (tema escuro, acento ciano/roxo).
-BG_TOP = (18, 18, 28)
-BG_BOTTOM = (34, 20, 48)
-ACCENT = (86, 204, 242)
-ACCENT2 = (155, 110, 243)
-FG = (245, 245, 250)
+# Onde procurar o app sXtream (irmão no mesmo workspace).
+APP_CANDIDATES = [
+    os.environ.get("SXTREAM_APP", ""),
+    os.path.join(os.path.dirname(ROOT), "s_Xtream_App"),
+]
 
 
-def _load_font(size):
-    for name in ("arialbd.ttf", "Arial Bold.ttf", "DejaVuSans-Bold.ttf", "arial.ttf"):
+def _app_res():
+    for base in APP_CANDIDATES:
+        if not base:
+            continue
+        res = os.path.join(base, "apps", "android", "src", "main", "res")
+        if os.path.isdir(res):
+            return res
+    return None
+
+
+def icon_from_app(res, size=512):
+    bg = Image.open(os.path.join(res, "drawable-nodpi", "ic_launcher_bg.png")).convert("RGBA")
+    fg = Image.open(os.path.join(res, "drawable-nodpi", "ic_launcher_fg.png")).convert("RGBA")
+    if fg.size != bg.size:
+        fg = fg.resize(bg.size, Image.LANCZOS)
+    return Image.alpha_composite(bg, fg).resize((size, size), Image.LANCZOS).convert("RGB")
+
+
+def fanart_from_app(res, w=1280, h=720):
+    for rel in ("drawable-xxxhdpi/banner.png", "drawable-xxhdpi/banner.png",
+                "drawable-xhdpi/banner.png"):
+        path = os.path.join(res, *rel.split("/"))
+        if os.path.exists(path):
+            return Image.open(path).convert("RGB").resize((w, h), Image.LANCZOS)
+    return None
+
+
+# ----- fallback desenhado (sem as artes do app) -----------------------------
+
+def _grad(w, h, top=(18, 18, 28), bottom=(34, 20, 48)):
+    img = Image.new("RGB", (w, h), top)
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / max(1, h - 1)
+        d.line([(0, y), (w, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
+    return img
+
+
+def _font(size):
+    for n in ("arialbd.ttf", "DejaVuSans-Bold.ttf", "arial.ttf"):
         try:
-            return ImageFont.truetype(name, size)
+            return ImageFont.truetype(n, size)
         except OSError:
             continue
     return ImageFont.load_default()
 
 
-def _vertical_gradient(w, h, top, bottom):
-    base = Image.new("RGB", (w, h), top)
-    draw = ImageDraw.Draw(base)
-    for y in range(h):
-        t = y / max(1, h - 1)
-        r = int(top[0] + (bottom[0] - top[0]) * t)
-        g = int(top[1] + (bottom[1] - top[1]) * t)
-        b = int(top[2] + (bottom[2] - top[2]) * t)
-        draw.line([(0, y), (w, y)], fill=(r, g, b))
-    return base
-
-
-def make_icon(path, size=512):
-    img = _vertical_gradient(size, size, BG_TOP, BG_BOTTOM).convert("RGBA")
-    draw = ImageDraw.Draw(img)
-    cx = cy = size // 2
-
-    # Anel de acento.
-    pad = int(size * 0.12)
-    draw.ellipse([pad, pad, size - pad, size - pad], outline=ACCENT, width=int(size * 0.025))
-
-    # Triângulo "play" + barra de stream.
-    tri = int(size * 0.17)
-    draw.polygon([
-        (cx - tri + int(size * 0.02), cy - tri),
-        (cx - tri + int(size * 0.02), cy + tri),
-        (cx + tri, cy),
-    ], fill=ACCENT2)
-
-    # Texto "sX".
-    font = _load_font(int(size * 0.16))
+def icon_fallback(size=512):
+    img = _grad(size, size)
+    d = ImageDraw.Draw(img)
+    f = _font(int(size * 0.3))
     label = "sX"
-    bbox = draw.textbbox((0, 0), label, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    draw.text((cx - tw / 2 - bbox[0], int(size * 0.70) - th / 2 - bbox[1]),
-              label, font=font, fill=FG)
-
-    img.convert("RGB").save(path, "PNG")
-    print("icon:", path)
+    b = d.textbbox((0, 0), label, font=f)
+    d.text(((size - (b[2] - b[0])) / 2 - b[0], (size - (b[3] - b[1])) / 2 - b[1]),
+           label, font=f, fill=(245, 245, 250))
+    return img
 
 
-def make_fanart(path, w=1280, h=720):
-    img = _vertical_gradient(w, h, BG_TOP, BG_BOTTOM).convert("RGBA")
-    draw = ImageDraw.Draw(img)
-    # Faixas diagonais sutis de acento.
-    for i, color in enumerate((ACCENT, ACCENT2)):
-        off = i * 90
-        draw.line([(w * 0.6 + off, 0), (w * 0.95 + off, h)], fill=color + (60,), width=40)
-    font = _load_font(140)
-    draw.text((80, h // 2 - 90), "sXtream", font=font, fill=FG)
-    font2 = _load_font(46)
-    draw.text((86, h // 2 + 70), "Xtream Codes para o Kodi", font=font2, fill=ACCENT)
-    img.convert("RGB").save(path, "JPEG", quality=88)
-    print("fanart:", path)
+def fanart_fallback(w=1280, h=720):
+    img = _grad(w, h)
+    d = ImageDraw.Draw(img)
+    f = _font(140)
+    d.text((80, h // 2 - 90), "sXtream", font=f, fill=(245, 245, 250))
+    return img
 
 
 def main():
+    res = _app_res()
+    if res:
+        print("artes do app sXtream:", res)
+        icon = icon_from_app(res)
+        fan = fanart_from_app(res) or fanart_fallback()
+    else:
+        print("app sXtream não encontrado; usando arte desenhada (fallback)")
+        icon = icon_fallback()
+        fan = fanart_fallback()
+
     plugin = os.path.join(ADDONS, "plugin.video.sxtream")
-    make_icon(os.path.join(plugin, "icon.png"))
-    make_fanart(os.path.join(plugin, "fanart.jpg"))
+    icon.save(os.path.join(plugin, "icon.png"), "PNG")
+    fan.save(os.path.join(plugin, "fanart.jpg"), "JPEG", quality=90)
+    print("icon.png / fanart.jpg gerados")
 
     repo = os.path.join(ADDONS, "repository.sxtream")
     if os.path.isdir(repo):
-        make_icon(os.path.join(repo, "icon.png"))
+        icon.save(os.path.join(repo, "icon.png"), "PNG")
+        print("repository icon.png gerado")
 
 
 if __name__ == "__main__":
