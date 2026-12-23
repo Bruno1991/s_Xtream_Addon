@@ -41,14 +41,24 @@ O `repository.sxtream/addon.xml` aponta para:
 https://bruno1991.github.io/s_Xtream_Addon/repo/
 ```
 
-Para esse endereço funcionar:
+**Estado atual (23/12/2026):** o repositório é **público** e o **GitHub Pages
+está ativo** na branch `gh-pages` (raiz), servindo `repo/`. A fonte acima já
+funciona no Kodi.
 
-1. O conteúdo de `repo/` precisa estar publicado no **GitHub Pages** (o
-   `--pages` do `publicar.py` faz isso na branch `gh-pages`).
-2. **GitHub Pages de repositório privado** exige plano Pro/Team. Enquanto o
-   repositório estiver **privado**, a atualização automática não funciona:
-   instale os zips à mão (`docs/INSTALACAO.md`). Ao tornar público (ou assinar
-   o Pro), rode `publicar.py --pages` e ative Pages apontando para `gh-pages`.
+Para publicar/atualizar o conteúdo:
+
+1. `python scripts/build.py` monta `repo/` (inclui um `index.html` de listagem
+   por pasta — ver abaixo).
+2. `python scripts/publicar.py --pages` copia `repo/` para a branch `gh-pages`.
+
+> **Importante — GitHub Pages não lista diretórios.** Sem um `index.html` em
+> cada pasta, o Kodi recebe HTTP 404 ao navegar na fonte
+> (`CHTTPDirectory ... Failed with code 404`). Por isso `build.py` gera uma
+> listagem `index.html` em `repo/`, `repo/plugin.video.sxtream/` e
+> `repo/repository.sxtream/`, com links `<a href>` que o Kodi sabe ler.
+
+> Se o Kodi tiver cacheado um 404 antigo: remover a fonte, fechar e reabrir o
+> Kodi, e adicionar a fonte de novo.
 
 > Alternativa sem Pages: servir `repo/` por qualquer host estático e ajustar as
 > URLs em `repository.sxtream/addon.xml`.
