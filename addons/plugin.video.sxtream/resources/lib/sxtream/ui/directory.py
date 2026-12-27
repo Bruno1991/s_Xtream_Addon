@@ -109,10 +109,10 @@ def add_folder(
     if is_playable:
         item.setProperty("IsPlayable", "true")
 
-    # Propriedades de skin para fixar visualização InfoWall / Poster
-    item.setProperty("widget", "true")
-    item.setProperty("skin.infowall", "true")
-    item.setProperty("viewmode", "54")
+    # Propriedades de skin para fixar visualização InfoWall / Poster (compartilhado no core)
+    from sxtream_core.views import mark_infowall_item
+
+    mark_infowall_item(item)
 
     for key, value in (properties or {}).items():
         item.setProperty(str(key), str(value))
@@ -137,7 +137,6 @@ def finish_directory(
     view_mode: int = INFOWALL_VIEW_MODE,
 ) -> None:
     """Finaliza o diretório aplicando InfoWall 54 com preservação de cache de navegação."""
-    import xbmc
     import xbmcplugin
 
     try:
@@ -153,58 +152,6 @@ def finish_directory(
     xbmcplugin.endOfDirectory(handle, succeeded=True, cacheToDisc=True)
 
     if view_mode:
-        with contextlib.suppress(Exception):
-            xbmc.executebuiltin(f"SetViewMode({view_mode})")
-        with contextlib.suppress(Exception):
-            xbmc.executebuiltin(f"Container.SetViewMode({view_mode})")
+        from sxtream_core.views import force_infowall
 
-    ensure_infowall_in_kodi_db()
-
-
-def ensure_infowall_in_kodi_db(path_pattern: str = "plugin://plugin.video.sxtream%") -> None:
-    """Garante que o banco ViewModes6.db grave todas as rotas como 131126 (InfoWall 54)."""
-    import os
-    import sqlite3
-    from contextlib import closing
-    from pathlib import Path
-
-    try:
-        db_candidates: list[Path] = []
-        try:
-            import xbmcvfs
-
-            kodi_db_path = xbmcvfs.translatePath("special://database/ViewModes6.db")
-            if kodi_db_path:
-                db_candidates.append(Path(kodi_db_path))
-        except Exception:
-            pass
-
-        local_app_data = os.environ.get("LOCALAPPDATA", "")
-        if local_app_data:
-            db_candidates.append(
-                Path(local_app_data)
-                / "Packages"
-                / "XBMCFoundation.Kodi_4n2hpmxwrvr6p"
-                / "LocalCache"
-                / "Roaming"
-                / "Kodi"
-                / "userdata"
-                / "Database"
-                / "ViewModes6.db"
-            )
-        app_data = os.environ.get("APPDATA", "")
-        if app_data:
-            db_candidates.append(
-                Path(app_data) / "Kodi" / "userdata" / "Database" / "ViewModes6.db"
-            )
-
-        for db_path in db_candidates:
-            if db_path.exists():
-                with closing(sqlite3.connect(str(db_path), timeout=0.5)) as conn, conn:
-                    conn.execute(
-                        "UPDATE view SET viewMode = 131126 "
-                        "WHERE path LIKE ? AND viewMode != 131126",
-                        (path_pattern,),
-                    )
-    except Exception:
-        pass
+        force_infowall(handle, "plugin://plugin.video.sxtream%")

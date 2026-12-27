@@ -231,6 +231,10 @@ def _add_directory_item(
     if context_menu:
         item.addContextMenuItems(context_menu)
 
+    from sxtream_core.views import mark_infowall_item
+
+    mark_infowall_item(item)
+
     xbmcplugin.addDirectoryItem(handle, url, item, isFolder=is_folder)
 
 
@@ -239,6 +243,10 @@ def _finish_directory(handle: int, content: str = "videos") -> None:
 
     xbmcplugin.setContent(handle, content)
     xbmcplugin.endOfDirectory(handle, succeeded=True, updateListing=False, cacheToDisc=True)
+
+    from sxtream_core.views import force_infowall
+
+    force_infowall(handle, "plugin://plugin.audio.sradio%")
 
 
 def _render_station_item(
