@@ -1,0 +1,24 @@
+# Configuração de ferramentas de desenvolvimento do s_Xtream_Addon.
+# NÃO é dependência do add-on (o Kodi não usa isto). Ver docs/STANDARDS.md.
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"            # Python do Kodi 19 Matrix (mínimo suportado)
+extend-exclude = ["build", "repo"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "SIM", "PIE", "RUF", "BLE", "S"]
+# Ignorados de propósito (ver docs/STANDARDS.md):
+# - BLE001/S110/S112: except amplo é intencional na borda com o Kodi e com
+#   painéis Xtream, cujas respostas são imprevisíveis.
+# - S101: assert é usado em testes.
+# - S310/S323: URLs/TLS tolerante são tratados e documentados no código.
+ignore = ["BLE001", "S110", "S112", "S101", "S310", "S323"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"scripts/*" = ["S404", "S603", "S607"]   # scripts de build chamam git/gh locais
