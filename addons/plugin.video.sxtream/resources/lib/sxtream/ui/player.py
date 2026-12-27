@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import TYPE_CHECKING, Any
 
 import xbmc
@@ -86,7 +87,7 @@ def play_video(
                 stream = xbmc.VideoStreamDetail(*dimensions, aspect=16 / 9)
                 listitem.getVideoInfoTag().addVideoStream(stream)
             except Exception:
-                try:
+                with contextlib.suppress(Exception):
                     listitem.addStreamInfo(
                         "video",
                         {
@@ -95,14 +96,16 @@ def play_video(
                             "aspect": 16 / 9,
                         },
                     )
-                except Exception:
-                    pass
 
     # Retomada de onde parou (Resume Point)
     resume = app.catalog.get_playback_progress(media_type, item_id)
-    if resume and resume.get("position", 0) > 0 and resume.get("total", 0) > 0:
-        if (resume["position"] / resume["total"]) < RESUME_MAX_RATIO:
-            listitem.setProperty("StartOffset", str(resume["position"]))
+    if (
+        resume
+        and resume.get("position", 0) > 0
+        and resume.get("total", 0) > 0
+        and (resume["position"] / resume["total"]) < RESUME_MAX_RATIO
+    ):
+        listitem.setProperty("StartOffset", str(resume["position"]))
 
     player = xbmc.Player()
     if handle >= 0:

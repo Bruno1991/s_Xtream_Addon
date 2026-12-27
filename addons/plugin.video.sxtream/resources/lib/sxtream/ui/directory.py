@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 INFOWALL_VIEW_MODE = 54
 
 
@@ -41,10 +43,8 @@ def add_folder(
     except TypeError:
         item = xbmcgui.ListItem(label=label, offscreen=True)
         if label2:
-            try:
+            with contextlib.suppress(Exception):
                 item.setLabel2(label2)
-            except Exception:
-                pass
 
     art: dict[str, str] = {}
     if icon:
@@ -94,25 +94,17 @@ def add_folder(
         "mediatype": media_type,
     }
     if year:
-        try:
+        with contextlib.suppress(Exception):
             info_dict["year"] = int(year)
-        except Exception:
-            pass
     if rating:
-        try:
+        with contextlib.suppress(Exception):
             info_dict["rating"] = float(rating)
-        except Exception:
-            pass
     if duration:
-        try:
+        with contextlib.suppress(Exception):
             info_dict["duration"] = int(duration)
-        except Exception:
-            pass
 
-    try:
+    with contextlib.suppress(Exception):
         item.setInfo("video", info_dict)
-    except Exception:
-        pass
 
     if is_playable:
         item.setProperty("IsPlayable", "true")
@@ -135,10 +127,8 @@ def init_directory(handle: int, content: str = "movies") -> None:
     """Inicializa o diretório definindo o tipo de conteúdo antes de adicionar itens."""
     import xbmcplugin
 
-    try:
+    with contextlib.suppress(Exception):
         xbmcplugin.setContent(handle, content)
-    except Exception:
-        pass
 
 
 def finish_directory(
@@ -163,14 +153,10 @@ def finish_directory(
     xbmcplugin.endOfDirectory(handle, succeeded=True, cacheToDisc=True)
 
     if view_mode:
-        try:
+        with contextlib.suppress(Exception):
             xbmc.executebuiltin(f"SetViewMode({view_mode})")
-        except Exception:
-            pass
-        try:
+        with contextlib.suppress(Exception):
             xbmc.executebuiltin(f"Container.SetViewMode({view_mode})")
-        except Exception:
-            pass
 
     ensure_infowall_in_kodi_db()
 

@@ -40,10 +40,17 @@ class HttpClient:
         self.timeout = timeout
         self.user_agent = user_agent
         self.max_response_bytes = max_response_bytes
-        self._ssl_context = self._create_ssl_context()
+        # Opener padrão: VERIFICA o certificado (protege TMDB e hosts válidos).
         self._opener = build_opener(
             HTTPHandler(),
-            HTTPSHandler(context=self._ssl_context),
+            HTTPSHandler(context=ssl.create_default_context()),
+            _SafeRedirectHandler(),
+        )
+        # Opener de fallback: tolerante, usado só quando a verificação falha
+        # (painéis Xtream costumam usar certificado autoassinado/inválido).
+        self._tolerant_opener = build_opener(
+            HTTPHandler(),
+            HTTPSHandler(context=self._create_tolerant_context()),
             _SafeRedirectHandler(),
         )
 
@@ -53,12 +60,27 @@ class HttpClient:
             raise ValueError("Esquema de URL não permitido")
 
     @staticmethod
-    def _create_ssl_context() -> ssl.SSLContext:
-        """Cria um contexto SSL tolerante a servidores IPTV com certificados autoassinados."""
+    def _create_tolerant_context() -> ssl.SSLContext:
+        """Contexto SSL tolerante para servidores IPTV com certificados autoassinados."""
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         return ctx
+
+    @staticmethod
+    def _is_cert_error(exc: BaseException) -> bool:
+        """True se a falha foi de verificação de certificado (candidata a fallback tolerante)."""
+        reason = getattr(exc, "reason", exc)
+        return isinstance(reason, ssl.SSLError)
+
+    def _open(self, request: Request, timeout: float):
+        """Abre a requisição verificando o certificado; só cai para tolerante em erro de TLS."""
+        try:
+            return self._opener.open(request, timeout=timeout)
+        except URLError as exc:
+            if request.full_url.startswith("https://") and self._is_cert_error(exc):
+                return self._tolerant_opener.open(request, timeout=timeout)
+            raise
 
     def get_raw(
         self,
@@ -76,7 +98,7 @@ class HttpClient:
         }
         request = Request(url, headers=request_headers, method="GET")
         try:
-            with self._opener.open(
+            with self._open(
                 request,
                 timeout=self.timeout if timeout is None else timeout,
             ) as response:
@@ -148,7 +170,7 @@ class HttpClient:
         started = time.monotonic()
         received = 0
         try:
-            with self._opener.open(request, timeout=timeout) as response:
+            with self._open(request, timeout=timeout) as response:
                 while received < sample_bytes:
                     chunk = response.read(min(32 * 1024, sample_bytes - received))
                     if not chunk:

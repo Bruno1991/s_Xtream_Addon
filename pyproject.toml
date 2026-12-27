@@ -17,8 +17,23 @@ select = ["E", "F", "W", "I", "UP", "SIM", "PIE", "RUF", "BLE", "S"]
 #   painéis Xtream, cujas respostas são imprevisíveis.
 # - S101: assert é usado em testes.
 # - S310/S323: URLs/TLS tolerante são tratados e documentados no código.
-ignore = ["BLE001", "S110", "S112", "S101", "S310", "S323"]
+# RUF001: caracteres "ambíguos" são só acentuação/pontuação legítima do pt-BR.
+ignore = ["BLE001", "S110", "S112", "S101", "S310", "S323", "RUF001"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
-"scripts/*" = ["S404", "S603", "S607"]   # scripts de build chamam git/gh locais
+# scripts de build chamam git/gh locais, usam md5 como checksum (não-cripto),
+# parseiam os próprios addon.xml (arquivos locais confiáveis) e podem usar
+# %-formatting (ferramentas de dev, não embarcam no add-on).
+"scripts/*" = ["S404", "S603", "S607", "S324", "S314", "UP031"]
+# ElementTree sem defusedxml (Fire Stick não tem pip): sem resolução de entidades
+# externas por padrão + limites de tamanho/programas + streaming via iterparse.
+"**/providers/xmltv.py" = ["S314"]
+# bind 0.0.0.0 é por design (descoberta de favoritos na LAN, payload de baixo impacto).
+"**/app/lan_sync.py" = ["S104"]
+# SQL dinâmico AUDITADO: só identificadores INTERNOS (nomes de coluna/tabela fixos
+# e placeholders gerados) são interpolados; todo valor vai parametrizado por `?`.
+# Regra: nunca interpolar dado vindo do usuário/painel nesses arquivos.
+"**/persistence/repository.py" = ["S608"]
+"**/persistence/database.py" = ["S608"]
+"**/sxtream_epg/repository.py" = ["S608"]

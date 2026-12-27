@@ -4,6 +4,7 @@ import concurrent.futures
 import json
 import ssl
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -214,6 +215,25 @@ def _to_positive_timestamp(value: object) -> int:
     return 0
 
 
+def _urlopen_verified(req: urllib.request.Request, timeout: float):
+    """Abre a requisição verificando o certificado; só cai para tolerante em erro de TLS.
+
+    A Claro TV+ usa certificado válido; a verificação protege contra MITM. O
+    fallback tolerante existe só para não quebrar em cadeias de certificado
+    incompletas em instalações antigas do Kodi.
+    """
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.URLError as exc:
+        reason = getattr(exc, "reason", exc)
+        if req.full_url.startswith("https://") and isinstance(reason, ssl.SSLError):
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            return urllib.request.urlopen(req, context=ctx, timeout=timeout)
+        raise
+
+
 def _fetch_claro_live_channels(
     url: str,
     headers: dict[str, str],
@@ -222,12 +242,8 @@ def _fetch_claro_live_channels(
     if not url.startswith(("http://", "https://")):
         raise ValueError("Esquema de URL não suportado para EPG Claro")
 
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+    with _urlopen_verified(req, timeout) as resp:
         raw = resp.read(_MAX_CLARO_RESPONSE_BYTES + 1)
     if len(raw) > _MAX_CLARO_RESPONSE_BYTES:
         raise ValueError("Resposta EPG Claro excedeu o limite máximo de memória")

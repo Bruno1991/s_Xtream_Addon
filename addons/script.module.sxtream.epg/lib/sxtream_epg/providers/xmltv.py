@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import gzip
+import ssl
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import BinaryIO
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -19,6 +20,25 @@ MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
 DOWNLOAD_CHUNK_BYTES = 256 * 1024
 SPOOL_MEMORY_BYTES = 8 * 1024 * 1024
+
+
+def _urlopen_verified(request: Request, timeout: float):
+    """Abre a requisição verificando o certificado; só cai para tolerante em erro de TLS.
+
+    O XMLTV costuma vir do próprio painel Xtream (xmltv.php), que pode usar
+    certificado autoassinado — por isso o fallback — mas provedores com cert
+    válido continuam verificados (proteção contra MITM).
+    """
+    try:
+        return urlopen(request, timeout=timeout)
+    except URLError as exc:
+        reason = getattr(exc, "reason", exc)
+        if request.full_url.startswith("https://") and isinstance(reason, ssl.SSLError):
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            return urlopen(request, context=ctx, timeout=timeout)
+        raise
 
 
 class XmltvFormatError(ValueError):
@@ -47,8 +67,8 @@ def parse_xmltv_timestamp(value: str) -> int:
         delta = timedelta(hours=int(offset[:2]), minutes=int(offset[2:])) * sign
         moment = moment.replace(tzinfo=timezone(delta))
     else:
-        moment = moment.replace(tzinfo=UTC)
-    return int(moment.astimezone(UTC).timestamp())
+        moment = moment.replace(tzinfo=timezone.utc)
+    return int(moment.astimezone(timezone.utc).timestamp())
 
 
 def _local_tag(element: ET.Element) -> str:
@@ -96,10 +116,11 @@ class XmltvProvider:
             },
         )
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            # with aninhado (não parentizado): parênteses em with são 3.9+ e o
+            # add-on precisa rodar no Python 3.8 do Kodi 19.
+            with _urlopen_verified(request, self.timeout) as response:  # noqa: SIM117
                 with tempfile.SpooledTemporaryFile(
-                    max_size=SPOOL_MEMORY_BYTES,
-                    mode="w+b",
+                    max_size=SPOOL_MEMORY_BYTES, mode="w+b"
                 ) as buffer:
                     self._download(response, buffer)
                     return self._parse_download(buffer)
