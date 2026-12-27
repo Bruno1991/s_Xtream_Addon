@@ -3,45 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>sXtream para Kodi</title>
+  <title>sXtream para Kodi — Download</title>
   <style>
     :root { color-scheme: dark; }
-    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: linear-gradient(160deg,#12121c,#221430); color:#f5f5fa; min-height:100vh; }
-    .wrap { max-width: 680px; margin: 0 auto; padding: 48px 24px 64px; }
-    h1 { font-size: 2rem; margin: 0 0 4px; }
-    .sub { color:#56ccf2; margin: 0 0 28px; }
-    .card { background: rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);
-      border-radius: 14px; padding: 20px 22px; margin: 16px 0; }
-    code { background: rgba(0,0,0,.35); padding: 2px 7px; border-radius: 6px;
-      color:#9b6ef3; word-break: break-all; }
-    a { color:#56ccf2; }
-    ol { line-height: 1.6; } li { margin: 6px 0; }
-    .foot { margin-top: 32px; font-size:.85rem; color:#9a9aa8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+           background: #0e1116; color: #e6edf3; line-height: 1.6; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.9rem; margin: 0 0 4px; }
+    .sub { color: #9da7b3; margin: 0 0 28px; }
+    h2 { font-size: 1.15rem; margin: 32px 0 10px; border-bottom: 1px solid #222a35; padding-bottom: 6px; }
+    code { background: #161b22; padding: 2px 6px; border-radius: 5px; font-size: .92em; }
+    .box { background: #161b22; border: 1px solid #222a35; border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+    .url { word-break: break-all; font-weight: 600; color: #58a6ff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .95rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #222a35; }
+    th { color: #9da7b3; font-weight: 600; }
+    a { color: #58a6ff; }
+    ol { padding-left: 20px; }
+    .foot { margin-top: 40px; color: #6e7681; font-size: .85rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>sXtream para Kodi</h1>
-    <p class="sub">Player de listas Xtream Codes na interface do Kodi (19–21)</p>
+    <p class="sub">Cliente IPTV Xtream Codes para o Kodi (19 Matrix a 21 Omega) — Fire Stick, TV Box e PC.</p>
 
-    <div class="card">
-      <strong>Fonte do repositório (para adicionar no Kodi):</strong>
-      <p><code>https://bruno1991.github.io/s_Xtream_Addon/repo/</code></p>
-    </div>
-
-    <div class="card">
-      <strong>Como instalar com atualização automática</strong>
+    <h2>Instalação recomendada (com atualização automática)</h2>
+    <div class="box">
+      <p>Instale o <strong>repositório sXtream</strong> uma vez; depois o Kodi atualiza tudo sozinho.</p>
       <ol>
-        <li>Configurações ▸ Gerenciador de arquivos ▸ <b>Adicionar fonte</b> e cole a URL acima (nome: <code>sXtream Repo</code>).</li>
-        <li>Complementos ▸ caixa aberta ▸ <b>Instalar a partir de um arquivo ZIP</b> ▸ fonte <code>sXtream Repo</code> ▸ <code>repository.sxtream</code> ▸ o zip do repositório.</li>
-        <li>Complementos ▸ caixa aberta ▸ <b>Instalar a partir de um repositório</b> ▸ <b>sXtream Repository</b> ▸ Complementos de vídeo ▸ <b>sXtream</b> ▸ Instalar.</li>
+        <li>Baixe o repositório: <a href="{{REPO_ZIP}}">{{REPO_ZIP}}</a></li>
+        <li>No Kodi: <strong>Add-ons → Instalar de um arquivo ZIP</strong> e escolha o arquivo baixado.</li>
+        <li>Depois: <strong>Instalar de um repositório → sXtream Repo → Add-ons de vídeo → sXtream → Instalar</strong>.</li>
       </ol>
-      <p>A partir daí o Kodi atualiza o addon sozinho quando houver versão nova.</p>
+      <p>Para adicionar como <em>fonte</em> HTTP no Kodi (Gerenciador de arquivos → Adicionar fonte):</p>
+      <p class="url">https://bruno1991.github.io/s_Xtream_Addon/</p>
     </div>
 
-    <p class="foot">Projeto <a href="https://github.com/Bruno1991/s_Xtream_Addon">Bruno1991/s_Xtream_Addon</a>.
-      Desenvolvimento: Elias Bruno Silva e Claude Code. Licença MIT.</p>
+    <h2>Instalação manual (sem repositório)</h2>
+    <div class="box">
+      <p>Baixe o ZIP do addon e de suas dependências e instale por
+      <strong>Instalar de um arquivo ZIP</strong>. Instale primeiro os módulos
+      (<code>script.module.*</code> e <code>resource.images.*</code>), depois o
+      <code>plugin.video.sxtream</code>.</p>
+    </div>
+
+    <h2>Addons do ecossistema</h2>
+    <table>
+      <thead><tr><th>Addon</th><th>ID</th><th>Versão</th><th>Download</th></tr></thead>
+      <tbody>
+        {{TABELA}}
+      </tbody>
+    </table>
+
+    <p class="foot">
+      Desenvolvimento: Elias Bruno Silva e Claude Code ·
+      <a href="https://github.com/Bruno1991/s_Xtream_Addon">código-fonte no GitHub</a><br>
+      Use apenas serviços e conteúdos para os quais você possua autorização.
+    </p>
   </div>
 </body>
 </html>

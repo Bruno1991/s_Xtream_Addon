@@ -57,38 +57,49 @@ def zip_repo():
 
 
 def tag_and_release(version):
+    import glob
     tag = "v%s" % version
     run(["git", "tag", "-a", tag, "-m", "sXtream Kodi %s" % tag])
     run(["git", "push", "origin", tag])
     repo_zip = zip_repo()
-    assets = [
-        os.path.join(BUILD_DIR, "plugin.video.sxtream-%s.zip" % version),
-        os.path.join(BUILD_DIR, "repository.sxtream-%s.zip" % version),
-        repo_zip,
-    ]
+    # Todos os zips de addons + o repo/ zipado.
+    assets = sorted(glob.glob(os.path.join(BUILD_DIR, "*.zip")))
+    if repo_zip not in assets:
+        assets.append(repo_zip)
     run(["gh", "release", "create", tag, *assets,
          "--title", "sXtream Kodi %s" % tag,
-         "--notes", "Addon de vídeo Xtream para Kodi — versão %s." % version])
+         "--notes", "Ecossistema sXtream para Kodi — versão %s. "
+                    "Instale o repository.sxtream para atualização automática." % version])
 
 
 def publish_pages():
-    """Publica repo/ na branch gh-pages via worktree temporário."""
+    """Publica o conteúdo de repo/ na RAIZ da branch gh-pages (worktree temporário).
+
+    A raiz do gh-pages é a raiz do GitHub Pages, exatamente de onde o addon
+    repository.sxtream busca addons.xml e zips/.
+    """
     tmp = tempfile.mkdtemp(prefix="sx-pages-")
     try:
-        # Cria a branch gh-pages se não existir.
         exists = subprocess.run(["git", "show-ref", "--verify", "--quiet",
                                  "refs/heads/gh-pages"], cwd=ROOT).returncode == 0
         if not exists:
             run(["git", "worktree", "add", "--orphan", "-b", "gh-pages", tmp])
         else:
             run(["git", "worktree", "add", tmp, "gh-pages"])
-        # Limpa e copia repo/ para a raiz do gh-pages, dentro de /repo.
-        dest = os.path.join(tmp, "repo")
-        if os.path.isdir(dest):
-            shutil.rmtree(dest)
-        shutil.copytree(REPO_DIR, dest)
+        # Limpa tudo que havia no gh-pages (menos .git) e copia repo/ para a raiz.
+        for name in os.listdir(tmp):
+            if name == ".git":
+                continue
+            p = os.path.join(tmp, name)
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+        for name in os.listdir(REPO_DIR):
+            src = os.path.join(REPO_DIR, name)
+            dst = os.path.join(tmp, name)
+            shutil.copytree(src, dst) if os.path.isdir(src) else shutil.copy2(src, dst)
+        # .nojekyll: impede o Jekyll de esconder pastas/arquivos do feed.
+        open(os.path.join(tmp, ".nojekyll"), "w").close()
         subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
-        subprocess.run(["git", "commit", "-m", "chore(pages): atualiza repo Kodi"],
+        subprocess.run(["git", "commit", "-m", "chore(pages): atualiza repo Kodi sXtream"],
                        cwd=tmp, check=True)
         subprocess.run(["git", "push", "origin", "gh-pages"], cwd=tmp, check=True)
     finally:

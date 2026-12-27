@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.audio.sradio" name="sRadio" version="1.0.6" provider-name="Saile">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0" />
+    <import addon="resource.images.sxtream" version="1.0.4" />
+    <import addon="script.module.sxtream.core" version="1.0.3" />
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="default.py">
+    <provides>audio video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="pt_BR">Rádio Online Oficial do sXtream Repo com acesso dinâmico global e mais de 100.000 emissoras ao vivo.</summary>
+    <description lang="pt_BR">Catálogo dinâmico global idêntico ao TuneIn: emissoras do Brasil inteiro organizadas por estados e cidades, gêneros musicais, esportes, notícias, rádios internacionais, busca ao vivo, resolução dinâmica de streams que nunca expiram e player em tela cheia com controles frontais.</description>
+    <disclaimer lang="pt_BR">Streams fornecidos pelas próprias emissoras públicas e gratuitas de rádio através da API pública RadioTime/TuneIn.</disclaimer>
+    <language>pt</language>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
+    <news>1.0.6 - Proteção HTTP contra esquemas inválidos e respostas gigantes, correção de handle em falha de stream e cancelamento limpo do teclado de busca.</news>
+    <assets>
+      <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>

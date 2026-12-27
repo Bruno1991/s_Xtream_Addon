@@ -1,51 +1,58 @@
-# Instalação e uso
+# Instalação — sXtream para Kodi
 
-## 1. Gerar o pacote
+Compatível com **Kodi 19 Matrix a 21 Omega** em PC, Android, TV Box e Fire Stick.
 
-Na pasta do projeto:
+## Opção 1 — Repositório (recomendado, com atualização automática)
 
-```bash
-python scripts/build.py
+1. Baixe `repository.sxtream-<versão>.zip`:
+   - pela página de download **https://bruno1991.github.io/s_Xtream_Addon/**, ou
+   - pelo **Release** mais recente em
+     <https://github.com/Bruno1991/s_Xtream_Addon/releases>.
+2. No Kodi: **Configurações → Add-ons → Instalar de um arquivo ZIP** e escolha o
+   arquivo baixado. (Se for a primeira vez, habilite **Fontes desconhecidas** em
+   *Configurações → Sistema → Add-ons*.)
+3. **Instalar de um repositório → sXtream Repo → Add-ons de vídeo → sXtream →
+   Instalar**. O Kodi puxa automaticamente os módulos necessários.
+4. A partir daí, o Kodi atualiza o add-on e os módulos sozinho.
+
+### Adicionar como fonte HTTP (alternativa)
+Em **Gerenciador de arquivos → Adicionar fonte**, informe:
+
+```
+https://bruno1991.github.io/s_Xtream_Addon/
 ```
 
-Isso cria `build/plugin.video.sxtream-<versão>.zip` (e o repositório em `repo/`).
+## Opção 2 — Instalação manual (sem repositório)
 
-## 2. Permitir fontes desconhecidas (uma vez)
+Baixe os ZIPs pelo Release e instale por **Instalar de um arquivo ZIP** nesta
+ordem (dependências primeiro):
 
-No Kodi: **Configurações ▸ Sistema ▸ Add-ons** e ligue **Fontes desconhecidas**.
+1. `resource.images.sxtream-<versão>.zip`
+2. `script.module.sxtream.core-<versão>.zip`
+3. `script.module.sxtream.epg-<versão>.zip`
+4. `plugin.video.sxtream-<versão>.zip`
+5. (opcional) `plugin.audio.sradio-<versão>.zip`
 
-## 3. Instalar o addon
+## Configuração
 
-**Add-ons ▸ Instalar de um arquivo ZIP** ▸ escolha
-`plugin.video.sxtream-<versão>.zip`.
+Abra o add-on **sXtream** → **Configurações** e preencha em **Provedor**:
 
-> No Fire Stick/TV Box, copie o zip para o aparelho (pendrive, rede, ou
-> baixe pelo navegador do Kodi) antes de instalar.
+- **Servidor (URL)** — ex.: `http://seu-painel:8080`
+- **Usuário**
+- **Senha** (campo oculto)
 
-## 4. Configurar a conta
+Outras abas: **Metadados** (idioma TMDB), **EPG** (ligar/validade), **Reprodução**
+(qualidade ao vivo e limite de banda), **Controle parental** (PIN), **Aparência**
+(modo de visualização), **Sincronização LAN** e **Avançado** (validade do cache).
 
-Abra **sXtream ▸ Configurações** (ou o atalho na primeira tela):
+> Nenhuma lista acompanha o add-on. Use a **sua própria conta** e apenas
+> conteúdos para os quais você possua autorização.
 
-### Modo Xtream (padrão)
-- **Servidor:** `http://host:porta` (sem `/` no fim).
-- **Usuário** e **Senha** da sua conta.
-- (Opcional) **User-Agent** e **Servidor reserva 1/2**.
+## Problemas comuns
 
-### Modo CPF (CRD Hub)
-- Em **Modo de login**, escolha **CPF (CRD Hub)**.
-- Volte à tela inicial e toque em **Entrar com CPF/CNPJ**; o painel devolve
-  usuário, senha e servidores automaticamente.
-
-## 5. Navegar
-
-Início ▸ **Ao Vivo / Filmes / Séries / Busca / Conta**. Dentro de cada tipo,
-escolha uma categoria (ou **Todos**) e toque no item para reproduzir.
-
-## Dicas
-
-- **Nada aparece / erro de formato:** confira servidor, usuário e senha, e se a
-  conta tem acesso Xtream (API `player_api.php`).
-- **Lista desatualizada:** Início ▸ **Limpar cache do catálogo**.
-- **Ao Vivo não toca em TS:** ligue **Tocar Ao Vivo em HLS (m3u8)** nas
-  configurações (alguns painéis só entregam um dos formatos).
-- **Conteúdo adulto:** desligue **Ocultar conteúdo adulto** se quiser vê-lo.
+- **"Não foi possível instalar a dependência"**: instale primeiro os módulos
+  (Opção 2) ou use o repositório (Opção 1), que resolve as dependências.
+- **Zip recusado**: baixe novamente; o Kodi exige o ZIP com a pasta de topo
+  nomeada com o id exato do add-on (os ZIPs oficiais já vêm assim).
+- **Sem EPG**: confira em *Configurações → EPG* se está ligado e aguarde o
+  primeiro carregamento (respeita a validade configurada).

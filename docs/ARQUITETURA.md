@@ -1,71 +1,82 @@
-# Arquitetura
+# Arquitetura — sXtream para Kodi
 
-## Visão geral
+O ecossistema é composto por add-ons independentes do Kodi que compartilham
+bibliotecas Python. Tudo é **Python 3 só com stdlib** (Fire Stick/TV Box não
+instalam pacotes pip) + XML do Kodi.
 
-O `plugin.video.sxtream` é um **plugin de vídeo** do Kodi (ponto de extensão
-`xbmc.python.pluginsource`). O Kodi chama `main.py` a cada navegação, com um
-*handle* e uma *query string*; o roteador monta a lista de itens ou resolve a
-URL de reprodução e devolve o controle ao Kodi.
+## Add-ons e responsabilidades
+
+| ID | Tipo Kodi | Pacote | Responsabilidade |
+|---|---|---|---|
+| `plugin.video.sxtream` | `xbmc.python.pluginsource` | `sxtream` | navegação, player, EPG, parental, LAN |
+| `script.module.sxtream.core` | `xbmc.python.module` | `sxtream_core` | infraestrutura comum |
+| `script.module.sxtream.epg` | `xbmc.python.module` | `sxtream_epg` | guia de programação |
+| `resource.images.sxtream` | `kodi.resource.images` | — | artes/ícones |
+| `plugin.audio.sradio` | `xbmc.python.pluginsource` | `sradio` | rádio online |
+| `repository.sxtream` | `xbmc.addon.repository` | — | feed de atualização |
+
+Dependências declaradas nos `addon.xml` (`<requires>`): o vídeo depende de
+`sxtream.core`, `sxtream.epg` e `resource.images.sxtream`; o rádio depende de
+`sxtream.core` e das imagens; o EPG depende do core.
+
+## Camadas do `plugin.video.sxtream`
+
+`resources/lib/sxtream/`:
 
 ```
-Kodi  ──►  main.py  ──►  router.dispatch(query)
-                             │
-          ┌──────────────────┼───────────────────────────┐
-          ▼                  ▼                            ▼
-       kodi.py           xtream.py                   cache.py
-    (settings,        (API Xtream pura:            (catálogo em
-     diálogos,         player_api.php +             disco, TTL)
-     logging)          URLs de stream)
-                           ▲
-                           │ (modo CPF)
-                       dezpila.py
-                  (login CRD Hub por CPF)
+bootstrap.py           ponto de entrada (default.py chama sxtream.bootstrap.run)
+routing.py             Request/URL do plugin:// e despacho por action
+navigation_contract.py contrato das ações e parâmetros de navegação
+parental.py            bloqueio por PIN (inclusive por categoria)
+domain/                regras de catálogo e canais ao vivo (sem Kodi)
+  catalog.py, live_channels.py, models.py
+infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdlib)
+persistence/           database.py, repository.py — SQLite + cache do catálogo
+providers/
+  xtream/client.py     player_api.php, montagem de stream/xmltv (puro)
+  tmdb/client.py       metadados TMDB
+ui/                    dialogs.py, directory.py (cards), player.py
+app/
+  services.py          AppContainer (injeção de dependências/configurações)
+  sync.py              sincronização de catálogo
+  lan_sync.py          descoberta/replicação de favoritos na LAN (UDP)
 ```
 
-## Camadas e regra de dependência
+### Fronteira "fala com o Kodi" × "puro"
+Módulos que importam `xbmc*` só os de borda (`bootstrap`, `ui/*`, partes de
+`app/*`, notificações). O núcleo testável — `providers/xtream/client.py`,
+`infrastructure/http.py`, `sxtream_core/notifications.py`,
+`sxtream_epg/normalizer.py` — **não** importa `xbmc*` e é coberto por `tests/`.
 
-| Módulo | Papel | Depende do Kodi? |
-|---|---|---|
-| `resources/lib/xtream.py` | Cliente Xtream Codes (login, categorias, itens, fichas, URLs de stream, failover) | **Não** |
-| `resources/lib/dezpila.py` | Login por CPF/CNPJ pelo painel CRD Hub | **Não** |
-| `resources/lib/textutil.py` | Limpeza de nomes, tags de qualidade, filtro adulto | **Não** |
-| `resources/lib/kodi.py` | Ponte com `xbmc*`: settings, diálogos, conta | Sim |
-| `resources/lib/cache.py` | Cache do catálogo em disco | Sim (profile) |
-| `resources/lib/router.py` | Telas, navegação e reprodução | Sim |
-| `main.py` | Ponto de entrada | Sim |
+## `sxtream_core` (biblioteca comum)
 
-**Regra:** `xtream.py`, `dezpila.py` e `textutil.py` nunca importam `xbmc*`.
-Isso mantém a lógica de rede/parse testável fora do Kodi (ver `tests/`).
+`paths` (caminhos portáveis), `artwork` (arte compartilhada), `errors`
+(`SXtreamError`: código estável + mensagem segura), `notifications`
+(`sanitize_error_message` + notificações do Kodi), `capabilities` (detecção de
+add-ons disponíveis).
 
-## Metodologia Xtream (herdada do sXtream)
+## `sxtream_epg` (motor de EPG)
 
-- Tudo passa por `GET {servidor}/player_api.php?username=..&password=..`, com
-  `action=` para cada recurso (`get_live_categories`, `get_live_streams`,
-  `get_vod_info`, `get_series_info`, `get_short_epg`, …).
-- URLs de stream: `/live/{u}/{p}/{id}.ts|m3u8`, `/movie/{u}/{p}/{id}.{ext}`,
-  `/series/{u}/{p}/{id}.{ext}`.
-- **Catálogo sem consulta incremental:** a lista vem inteira; por isso há cache
-  em disco com validade (padrão 6 h).
-- **Resposta não-JSON é falha** (página de erro/manutenção), não lista vazia.
-- **Failover:** o cliente tenta o servidor principal e depois os reservas.
-- **Segurança:** `redact()` mascara a senha em qualquer mensagem de erro;
-  credenciais nunca são registradas.
+`providers/` (Claro TV+, XMLTV e Xtream), `normalizer` (limpeza e canonicalização
+de nomes de canais, com remoção de acentos, tags de qualidade e redundância),
+`database`/`repository` (SQLite, resolução em lote sem N+1), `service` e `models`.
 
-## Reprodução
+## Fluxo de reprodução (resumo)
 
-O roteador devolve a URL do stream com `|User-Agent=<ua>` anexado e deixa o
-player padrão do Kodi (ffmpeg) tocar TS/HLS/MP4. Itens Ao Vivo e Filmes são
-reproduzíveis direto; Séries abrem temporadas → episódios.
+1. `bootstrap.run(argv)` lê a `Request` (action + params) do `routing`.
+2. O `AppContainer` provê configurações, catálogo (cache) e provedores.
+3. Para ao vivo/filme/série, `providers/xtream/client.stream_url(...)` monta a
+   URL direta `/{live|movie|series}/{u}/{p}/{id}.{ext}`.
+4. `ui/player` entrega ao Kodi; o EPG preenche propriedades de agora/próximo.
 
-## Decisões (ADR curtos)
+## Repositório Kodi (`repository.sxtream`)
 
-- **Plugin de vídeo, não integração PVR.** Reproduz a navegação do sXtream
-  (Ao Vivo/Filmes/Séries/Busca/Conta) dentro do Kodi. Uma integração PVR
-  (IPTV Simple + XMLTV) pode vir depois, reaproveitando `xtream.py`.
-- **`settings.xml` no formato clássico.** Compatível de Kodi 19 a 21 e com campo
-  de senha oculto simples. Migrar para o formato novo (v1) fica para quando só
-  o Kodi 21+ importar.
-- **Sem dependências externas de Python.** Só `urllib`/`json` da stdlib, para
-  não exigir módulos extras no Fire Stick/TV Box.
-- **TLS tolerante no `player_api`.** Painéis Xtream usam muito certificado
-  inválido; o cliente não trava nisso (igual aos players do ramo).
+Aponta para a **raiz** do GitHub Pages:
+
+```
+https://bruno1991.github.io/s_Xtream_Addon/addons.xml        (catálogo)
+https://bruno1991.github.io/s_Xtream_Addon/addons.xml.md5    (checksum)
+https://bruno1991.github.io/s_Xtream_Addon/zips/             (datadir zip=true)
+```
+
+O `scripts/build.py` gera exatamente essa estrutura em `repo/`.

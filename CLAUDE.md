@@ -5,84 +5,118 @@ em **português do Brasil**.
 
 ## O que é
 
-Addon de **vídeo** para o **Kodi** (19 Matrix a 21 Omega) que reproduz listas
-**Xtream Codes** (Ao Vivo, Filmes, Séries) dentro da interface do Kodi. Aplica a
-metodologia do app irmão `../s_Xtream_App` (sXtream KMP), só que voltada ao
-Kodi. Repositório privado `Bruno1991/s_Xtream_Addon`. Stack: **Python 3**
-(só stdlib), XML do Kodi.
+Ecossistema de add-ons do **Kodi** (19 Matrix a 21 Omega) sob a marca **sXtream**:
+cliente **IPTV Xtream Codes** (Ao Vivo, Filmes, Séries) com EPG, metadados TMDB,
+controle parental e sincronização LAN. É o espelho, no Kodi, do app Android
+`../s_Xtream_App` (sXtream KMP): **mesmas funcionalidades**, cada plataforma com
+suas particularidades. Repositório público `Bruno1991/s_Xtream_Addon`.
+Stack: **Python 3** (só stdlib) + XML do Kodi.
+
+> Histórico: o código foi **recuperado** do projeto original no Kodi (antigo
+> `sKodi_Addon`/`sTv`) e **rebrandeado por inteiro** para `sxtream` em 27/12/2026.
+
+## Add-ons (em `addons/`)
+
+| ID | Pacote Python | Papel |
+|---|---|---|
+| `plugin.video.sxtream` | `sxtream` | add-on de vídeo: navegação, player, EPG, LAN, parental |
+| `script.module.sxtream.core` | `sxtream_core` | biblioteca comum: paths, artwork, erros, notificações, capacidades |
+| `script.module.sxtream.epg` | `sxtream_epg` | motor de EPG: provedores Claro TV+/XMLTV, normalizador, SQLite |
+| `resource.images.sxtream` | — | artes/ícones compartilhados |
+| `plugin.audio.sradio` | `sradio` | add-on de rádio online (mantido do ecossistema) |
+| `repository.sxtream` | — | repositório Kodi para atualização automática |
 
 ## Comandos
 
 ```bash
-python -m unittest discover -s tests -v   # testes (NÃO precisam do Kodi)
-python scripts/generate-icons.py          # gera icon.png / fanart.jpg
-python scripts/build.py                   # empacota addons -> build/ e repo/
-python scripts/publicar.py [--pages|--so-build]   # release (só com OK)
+python -m unittest discover -s tests -v          # testes (NÃO precisam do Kodi)
+python scripts/build.py                          # empacota -> build/ e repo/ (addons.xml + zips/)
+python scripts/publicar.py [--so-build|--pages]  # release (só com OK do usuário)
 ```
 
-Não há toolchain de Kodi na máquina: a validação automática é `unittest` +
+Sem toolchain do Kodi nesta máquina: a validação automática é `unittest` +
 `py_compile`. O teste final roda **dentro do Kodi** (ver abaixo).
 
-## Arquitetura (detalhe em docs/ARQUITETURA.md)
+## Arquitetura do add-on de vídeo (detalhe em docs/ARQUITETURA.md)
 
-- `addons/plugin.video.sxtream/` — o addon: `main.py` + `resources/lib/*`.
-- `addons/repository.sxtream/` — repositório Kodi para atualização automática.
-- `scripts/` — `generate-icons.py`, `build.py`, `publicar.py`.
-- `tests/` — testes do cliente Xtream e utilitários.
+`addons/plugin.video.sxtream/resources/lib/sxtream/` em camadas:
+
+- `bootstrap.py`, `routing.py`, `navigation_contract.py`, `parental.py`
+- `domain/` — `catalog.py`, `live_channels.py`, `models.py`
+- `infrastructure/` — `http.py` (HTTP/TLS, só stdlib)
+- `persistence/` — `database.py`, `repository.py` (SQLite + cache)
+- `providers/` — `xtream/client.py`, `tmdb/client.py`
+- `ui/` — `dialogs.py`, `directory.py`, `player.py`
+- `app/` — `services.py` (container), `sync.py`, `lan_sync.py`
 
 ### Regra de dependência (obrigatória)
-`resources/lib/xtream.py`, `dezpila.py` e `textutil.py` **nunca** importam
-`xbmc*` — são Python puro e testáveis isolados. Só `kodi.py`, `cache.py`,
-`router.py` e `main.py` falam com o Kodi.
+Código que fala com o Kodi importa `xbmc*`; o restante é **Python puro e
+testável** sem o Kodi. Em particular `providers/xtream/client.py`,
+`infrastructure/http.py`, `sxtream_core/notifications.py` (sanitização) e
+`sxtream_epg/normalizer.py` **não** importam `xbmc*` e têm testes em `tests/`.
 
 ## Metodologia Xtream
 
 - Tudo via `GET {servidor}/player_api.php?username=&password=&action=...`.
-- Streams: `/live|movie|series/{u}/{p}/{id}.{ext}`.
+- Streams: `/{live|movie|series}/{u}/{p}/{id}.{ext}`.
 - Catálogo vem **inteiro** (sem incremental) → cache em disco com validade.
-- Resposta não-JSON é **falha**, não lista vazia.
-- **Failover** entre servidor principal e reservas.
+- Resposta não-JSON/estrutura inesperada é tratada defensivamente (nunca confia
+  no formato do painel).
 
 ## Segurança (obrigatória)
 
-- Nunca registrar/exibir/commitar credenciais Xtream, CPF, tokens ou chaves.
-- Toda mensagem de erro com dado sensível passa por `redact()` (`xtream.py`).
-- `.env`, `*.pem`, `*.jks` estão no `.gitignore` — nunca versionar.
-- Sem downgrade silencioso HTTPS→HTTP no login por CPF.
-- Marcas/códigos de terceiros são só referência de metodologia; nenhum código,
-  ícone ou imagem de terceiros entra no repositório.
+- Nunca registrar/exibir/commitar credenciais Xtream, tokens ou chaves.
+- Toda mensagem de erro com dado sensível passa por
+  `sxtream_core.notifications.sanitize_error_message` (remove URL, par
+  chave=valor e caminho local). Há teste cobrindo isso.
+- Bloqueio de esquemas não-HTTP(S) e limites de memória nas respostas.
+- `.env`, `*.pem`, `*.jks`, `build/` e `repo/` estão no `.gitignore`.
+- Marcas/códigos de terceiros são só referência de metodologia; nada de
+  terceiros entra no repositório.
 
-## Versionamento e release (docs/RELEASE.md)
+## Build e release (docs/RELEASE.md)
 
-- SemVer em `addons/plugin.video.sxtream/addon.xml` (`version`).
-- `build.py` monta `repo/` (addons.xml + .md5 + zips) = feed de atualização.
-- `publicar.py` valida, empacota, cria tag `vX.Y.Z` e o GitHub Release; `--pages`
-  publica `repo/` no `gh-pages`.
-- **Pages de repo privado exige Pro/Team.** Enquanto privado, a atualização
-  automática não funciona: instalar o zip à mão. Release só com **OK do usuário**.
+- SemVer em `addons/plugin.video.sxtream/addon.xml` define a tag `vX.Y.Z`.
+- `build.py` monta `repo/` = `addons.xml` + `.md5` + `zips/<id>/<id>-<ver>.zip`
+  + `index.html` (landing) = feed servido na **raiz** do GitHub Pages.
+- `publicar.py` valida, empacota, cria tag + GitHub Release e, com `--pages`,
+  publica o conteúdo de `repo/` na **raiz** do `gh-pages`.
+- O add-on `repository.sxtream` aponta para
+  `https://bruno1991.github.io/s_Xtream_Addon/addons.xml` e `.../zips/`.
+- **Release só com OK explícito do usuário.**
 
 ## Armadilhas registradas
 
-- **Zip do addon precisa de pasta de topo com o id exato** (`plugin.video.sxtream/...`),
-  senão o Kodi recusa. `build.py` já faz isso.
-- **`settings.xml` no formato clássico** de propósito (compatível 19–21 e senha
-  oculta simples). Não migrar para o formato v1 sem motivo.
-- **Sem dependências pip**: Fire Stick/TV Box não têm como instalar. Só stdlib.
-- **TLS tolerante** no `player_api.php` porque painéis usam certificado inválido.
-- **User-Agent no stream**: a URL de reprodução leva `|User-Agent=...`; sem isso
-  alguns painéis recusam.
+- **Zip precisa de pasta de topo com o id exato** (`plugin.video.sxtream/...`),
+  senão o Kodi recusa. `build.py` já garante isso.
+- **`settings.xml` no formato v1** (categorias: provedor, metadados, EPG,
+  reprodução, parental, aparência, LAN, avançado).
+- **Sem dependências pip**: Fire Stick/TV Box não instalam. Só stdlib.
+- **Rebrand**: todo o código usa `sxtream`/`sxtream_core`/`sxtream_epg`; não
+  reintroduzir `stv`/`saile`/`srepo`/`sKodi`. `provider-name="Saile"` nos
+  `addon.xml` é a autoria (marca do dev) e é intencional.
+- **gh-pages na raiz**: o feed vai na raiz do Pages, não em `/repo`.
 
 ## Teste final no Kodi (equivale ao "instalar no A23")
 
-Toda mudança que afete a navegação/reprodução precisa ser testada dentro do
-Kodi antes de dar por concluída:
+Toda mudança de navegação/reprodução precisa ser testada no Kodi antes de
+concluir:
 1. `python scripts/build.py`;
-2. instalar `build/plugin.video.sxtream-<versão>.zip` no Kodi (Instalar de ZIP);
-3. configurar uma conta real e abrir Ao Vivo/Filmes/Séries, buscar e reproduzir.
+2. instalar `build/plugin.video.sxtream-<versão>.zip` (Instalar de ZIP) junto
+   com os módulos (`script.module.sxtream.*`, `resource.images.sxtream`);
+3. configurar uma conta real e abrir Ao Vivo/Filmes/Séries, buscar, reproduzir
+   e conferir o EPG.
 
 O Claude não tem Kodi nesta máquina: descreva o que foi provado por `unittest` e
 o que **falta** validar no Kodi; não marque como concluído sem esse teste.
 
+## Espelho com o app Android (`s_Xtream_App`)
+
+Meta de produto: **paridade de funcionalidades** entre este add-on e o app
+Android, respeitando cada plataforma. Mudança de funcionalidade aqui deve ter
+tarefa correspondente lá (e vice-versa). A matriz de paridade será mantida em
+`docs/PARIDADE.md` (fase Android pendente).
+
 ## Créditos
 
-Desenvolvimento: Elias Bruno Silva e Claude Code. Licença MIT.
+Desenvolvimento: Elias Bruno Silva e Claude Code. Licença GPL-3.0-or-later.
