@@ -22,3 +22,23 @@ deixou resíduos.
 
 > Observação: `provider-name="Saile"` nos `addon.xml` é a **autoria do desenvolvedor**
 > (marca pessoal), não legado — mantido de propósito.
+
+---
+
+## Follow-up — 2026-12-27 (redesign dos ícones por módulo)
+
+Após o redesign dos ícones (canais = wordmark **sTv**; módulos = glifos próprios:
+repository=quebra-cabeça, core=engrenagem, epg=calendário, resource.images=moldura),
+surgiu **um** item de legado. Linha de base: testes **20 OK**, `ruff` limpo.
+
+### Lote 2 (Risco Médio) — remoção de fluxo legado
+- [x] `scripts/generate-icons.py` — **removido**. Gerava o launcher do app (wordmark
+  **sXtream**) e gravava em `plugin.video.sxtream/icon.png` (hoje sTv) e
+  `repository.sxtream/icon.png` (hoje quebra-cabeça), ignorando core/epg/resource.images/
+  sradio. Rodá-lo **regredia** os ícones aprovados. Evidência: 0 imports no código;
+  referência só em `README.md`. Os ícones agora são **artefatos autorais** versionados,
+  com as fontes SVG em `C:\dev\s_Design\sXtreamAddon` (fora do repo).
+- [x] `README.md` — removida a linha que documentava o script.
+
+> Se futuramente quiser um gerador reproduzível do conjunto atual (sTv + 4 glifos),
+> isso é **feature nova** (portar o render dos SVGs de s_Design), não limpeza de legado.

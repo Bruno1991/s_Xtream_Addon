@@ -55,7 +55,6 @@ addons/
 scripts/
   build.py                       # empacota os add-ons e monta repo/ (addons.xml + zips/)
   publicar.py                    # valida, empacota, cria tag + Release e publica o Pages
-  generate-icons.py              # (opcional) gera icon.png / fanart.jpg
   pages_index.html               # template da página de download (GitHub Pages)
 tests/                           # testes do código puro (rodam sem o Kodi)
 docs/                            # ARQUITETURA, INSTALACAO, RELEASE
