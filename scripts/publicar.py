@@ -80,12 +80,18 @@ def publish_pages():
     """
     tmp = tempfile.mkdtemp(prefix="sx-pages-")
     try:
-        exists = subprocess.run(["git", "show-ref", "--verify", "--quiet",
-                                 "refs/heads/gh-pages"], cwd=ROOT).returncode == 0
-        if not exists:
-            run(["git", "worktree", "add", "--orphan", "-b", "gh-pages", tmp])
+        # Prioriza o gh-pages REMOTO (evita history divergente/non-fast-forward).
+        subprocess.run(["git", "fetch", "origin", "gh-pages"], cwd=ROOT)
+        remote = subprocess.run(["git", "show-ref", "--verify", "--quiet",
+                                 "refs/remotes/origin/gh-pages"], cwd=ROOT).returncode == 0
+        local = subprocess.run(["git", "show-ref", "--verify", "--quiet",
+                                "refs/heads/gh-pages"], cwd=ROOT).returncode == 0
+        if local:
+            run(["git", "branch", "-D", "gh-pages"])
+        if remote:
+            run(["git", "worktree", "add", "-B", "gh-pages", tmp, "origin/gh-pages"])
         else:
-            run(["git", "worktree", "add", tmp, "gh-pages"])
+            run(["git", "worktree", "add", "--orphan", "-b", "gh-pages", tmp])
         # Limpa tudo que havia no gh-pages (menos .git) e copia repo/ para a raiz.
         for name in os.listdir(tmp):
             if name == ".git":
