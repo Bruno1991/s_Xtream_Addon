@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Publica uma versão do addon: valida, empacota, marca a tag e cria o Release.
 
 Fluxo (só rodar com OK do usuário):

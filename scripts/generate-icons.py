@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Gera icon.png (512x512) e fanart.jpg (1280x720) dos addons.
 
 Usa as artes oficiais do app irmão sXtream (s_Xtream_App) quando disponíveis:

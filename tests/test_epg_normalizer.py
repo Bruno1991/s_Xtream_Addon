@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Normalizador de EPG: limpeza de nomes de canais e títulos de mídia."""
 
 import unittest

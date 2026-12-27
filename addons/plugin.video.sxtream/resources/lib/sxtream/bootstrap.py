@@ -92,7 +92,7 @@ def _local_hhmm(timestamp_utc: int) -> str:
     """Converte Unix timestamp UTC para HH:MM no fuso local do dispositivo."""
     from datetime import datetime, timezone
 
-    dt_utc = datetime.fromtimestamp(timestamp_utc, tz=timezone.utc)  # noqa: UP017
+    dt_utc = datetime.fromtimestamp(timestamp_utc, tz=timezone.utc)
     return dt_utc.astimezone().strftime("%H:%M")
 
 

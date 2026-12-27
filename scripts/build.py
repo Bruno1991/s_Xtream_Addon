@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Empacota os addons do ecossistema sXtream e monta o repositório Kodi.
 
 Gera:
@@ -56,9 +55,7 @@ def _included(root, dirs, filename):
     dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
     if filename in EXCLUDE_NAMES:
         return False
-    if os.path.splitext(filename)[1] in EXCLUDE_EXT:
-        return False
-    return True
+    return os.path.splitext(filename)[1] not in EXCLUDE_EXT
 
 
 def zip_addon(addon_id, addon_path, dest_zip):

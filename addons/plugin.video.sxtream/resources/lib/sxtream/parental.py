@@ -60,10 +60,7 @@ def is_restricted(
         return True
 
     text_to_check = _normalize_text(f"{name} {category_name} {plot}")
-    for pattern in _WORD_BOUNDARY_PATTERNS:
-        if pattern.search(text_to_check):
-            return True
-    return False
+    return any(pattern.search(text_to_check) for pattern in _WORD_BOUNDARY_PATTERNS)
 
 
 def get_parental_pin(addon: object) -> str:

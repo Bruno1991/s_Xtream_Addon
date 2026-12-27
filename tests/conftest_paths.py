@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Coloca as libs dos addons no sys.path, como o Kodi faz em tempo de execução.
 
 Importado pelos módulos de teste. Mantém os testes rodando sem o Kodi instalado:

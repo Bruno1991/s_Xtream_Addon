@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sanitização de mensagens de erro: nunca vazar URL, credencial ou caminho local."""
 
 import unittest

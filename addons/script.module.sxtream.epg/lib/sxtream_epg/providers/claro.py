@@ -227,7 +227,7 @@ def _fetch_claro_live_channels(
     ctx.verify_mode = ssl.CERT_NONE
 
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:  # noqa: S310
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
         raw = resp.read(_MAX_CLARO_RESPONSE_BYTES + 1)
     if len(raw) > _MAX_CLARO_RESPONSE_BYTES:
         raise ValueError("Resposta EPG Claro excedeu o limite máximo de memória")

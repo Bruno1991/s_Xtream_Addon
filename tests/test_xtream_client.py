@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Cliente Xtream: normalização de host e montagem de URLs (sem rede)."""
 
 import unittest

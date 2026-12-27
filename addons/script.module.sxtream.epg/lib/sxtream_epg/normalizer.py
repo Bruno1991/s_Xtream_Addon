@@ -518,11 +518,19 @@ def get_canonical_channel_name(raw_name: str) -> str:
 
     if (
         normalized.startswith(
-            ("RBS ", "NSC ", "INTER TV ", "INTERTV ", "INTEGRACAO ", "ITEGRACAO ", "AMAZONICA ")
+            (
+                "RBS ",
+                "NSC ",
+                "INTER TV ",
+                "INTERTV ",
+                "INTEGRACAO ",
+                "ITEGRACAO ",
+                "AMAZONICA ",
+                "GLOBO ",
+            )
         )
         or "GAZETA SUL" in normalized
         or normalized == "GLOBO"
-        or normalized.startswith("GLOBO ")
         or normalized.endswith(" GLOBO")
         or " GLOBO " in normalized
         or "REDE GLOBO" in normalized
