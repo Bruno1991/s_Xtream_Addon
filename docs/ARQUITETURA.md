@@ -53,7 +53,10 @@ Módulos que importam `xbmc*` só os de borda (`bootstrap`, `ui/*`, partes de
 `paths` (caminhos portáveis), `artwork` (arte compartilhada), `errors`
 (`SXtreamError`: código estável + mensagem segura), `notifications`
 (`sanitize_error_message` + notificações do Kodi), `capabilities` (detecção de
-add-ons disponíveis).
+add-ons disponíveis) e `views` (forçador da visualização **InfoWall** —
+`mark_infowall_item`, `force_infowall` e `ensure_infowall_in_kodi_db` —
+compartilhado por `plugin.video.sxtream` e `plugin.audio.sradio` para todos os
+add-ons abrirem na mesma view sem duplicar código).
 
 ## `sxtream_epg` (motor de EPG)
 

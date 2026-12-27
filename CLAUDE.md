@@ -20,7 +20,7 @@ Stack: **Python 3** (só stdlib) + XML do Kodi.
 | ID | Pacote Python | Papel |
 |---|---|---|
 | `plugin.video.sxtream` | `sxtream` | add-on de vídeo: navegação, player, EPG, LAN, parental |
-| `script.module.sxtream.core` | `sxtream_core` | biblioteca comum: paths, artwork, erros, notificações, capacidades |
+| `script.module.sxtream.core` | `sxtream_core` | biblioteca comum: paths, artwork, erros, notificações, capacidades, views (InfoWall) |
 | `script.module.sxtream.epg` | `sxtream_epg` | motor de EPG: provedores Claro TV+/XMLTV, normalizador, SQLite |
 | `resource.images.sxtream` | — | artes/ícones compartilhados |
 | `plugin.audio.sradio` | `sradio` | add-on de rádio online (mantido do ecossistema) |

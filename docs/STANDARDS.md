@@ -13,7 +13,7 @@ addons/<id>/            um add-on do Kodi; addon.xml OBRIGATÓRIO na raiz
   resources/settings.xml, resources/language/
   icon.png, fanart.jpg  OBRIGATÓRIOS na raiz do add-on
 script.module.<x>/lib/<pkg>/   módulos compartilhados (library="lib")
-scripts/                ferramentas de build/release/arte (não embarcam no add-on)
+scripts/                ferramentas de build/release (não embarcam no add-on)
 tests/                  testes do código puro (sem Kodi)
 docs/                   documentação
 ```
