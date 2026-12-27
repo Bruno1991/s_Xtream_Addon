@@ -16,14 +16,17 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
 
 ## TLS
 
-- O cliente HTTP **verifica o certificado por padrão** (`ssl.create_default_context`),
-  protegendo TMDB, Claro TV+ e qualquer host de certificado válido contra
-  man-in-the-middle.
-- **Fallback tolerante** (`CERT_NONE`) só é usado quando a verificação falha com
-  erro de certificado, porque painéis Xtream costumam usar certificado
-  autoassinado/inválido. Assim não se perde funcionalidade e a verificação vale
-  onde é possível. Implementado em `infrastructure/http.py`,
-  `sxtream_epg/providers/claro.py` e `sxtream_epg/providers/xmltv.py`.
+- Todo cliente HTTP **verifica o certificado por padrão**
+  (`ssl.create_default_context`), protegendo TMDB, Claro TV+ e qualquer host de
+  certificado válido contra man-in-the-middle.
+- O **fallback tolerante** (`CERT_NONE`) é **escopado**: só está disponível para o
+  cliente do **painel Xtream do usuário** (`HttpClient(allow_insecure_fallback=True)`,
+  usado só pelo `XtreamClient`) e para o **XMLTV** (que vem do mesmo painel). O
+  cliente do **TMDB** e o provedor **Claro TV+** ficam **sempre estritos** — um
+  MITM não consegue forçá-los a desligar a verificação.
+- O fallback só dispara em **falha de verificação de certificado**
+  (`ssl.SSLCertVerificationError`), não em erros de handshake/protocolo, para não
+  alargar a janela de exposição. Regressão coberta por `tests/test_http_tls.py`.
 - Redirecionamentos são limitados a esquemas `http(s)` (`_SafeRedirectHandler`).
 
 ## Entrada não confiável

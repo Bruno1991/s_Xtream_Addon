@@ -33,7 +33,9 @@ def _urlopen_verified(request: Request, timeout: float):
         return urlopen(request, timeout=timeout)
     except URLError as exc:
         reason = getattr(exc, "reason", exc)
-        if request.full_url.startswith("https://") and isinstance(reason, ssl.SSLError):
+        if request.full_url.startswith("https://") and isinstance(
+            reason, ssl.SSLCertVerificationError
+        ):
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE

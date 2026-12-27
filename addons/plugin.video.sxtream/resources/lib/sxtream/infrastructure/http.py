@@ -36,23 +36,28 @@ class HttpClient:
         timeout: float = 30.0,
         user_agent: str = "IPTVSmartersPro/3.1.5.1 (Windows NT 10.0; Win64; x64)",
         max_response_bytes: int = MAX_RESPONSE_BYTES,
+        allow_insecure_fallback: bool = False,
     ) -> None:
         self.timeout = timeout
         self.user_agent = user_agent
         self.max_response_bytes = max_response_bytes
-        # Opener padrão: VERIFICA o certificado (protege TMDB e hosts válidos).
+        # Por padrão o cliente SEMPRE verifica o certificado (protege TMDB e hosts
+        # com cert válido contra MITM). O fallback tolerante só é criado quando
+        # explicitamente permitido — usado apenas pelo cliente do painel Xtream,
+        # que costuma ter certificado autoassinado.
+        self.allow_insecure_fallback = allow_insecure_fallback
         self._opener = build_opener(
             HTTPHandler(),
             HTTPSHandler(context=ssl.create_default_context()),
             _SafeRedirectHandler(),
         )
-        # Opener de fallback: tolerante, usado só quando a verificação falha
-        # (painéis Xtream costumam usar certificado autoassinado/inválido).
-        self._tolerant_opener = build_opener(
-            HTTPHandler(),
-            HTTPSHandler(context=self._create_tolerant_context()),
-            _SafeRedirectHandler(),
-        )
+        self._tolerant_opener = None
+        if allow_insecure_fallback:
+            self._tolerant_opener = build_opener(
+                HTTPHandler(),
+                HTTPSHandler(context=self._create_tolerant_context()),
+                _SafeRedirectHandler(),
+            )
 
     @staticmethod
     def _ensure_http_url(url: str) -> None:
@@ -69,16 +74,21 @@ class HttpClient:
 
     @staticmethod
     def _is_cert_error(exc: BaseException) -> bool:
-        """True se a falha foi de verificação de certificado (candidata a fallback tolerante)."""
+        """True só para falha de VERIFICAÇÃO de certificado (não handshake/protocolo)."""
         reason = getattr(exc, "reason", exc)
-        return isinstance(reason, ssl.SSLError)
+        return isinstance(reason, ssl.SSLCertVerificationError)
 
     def _open(self, request: Request, timeout: float):
-        """Abre a requisição verificando o certificado; só cai para tolerante em erro de TLS."""
+        """Abre verificando o certificado; só cai para o opener tolerante (quando
+        permitido) se a falha for de verificação de certificado."""
         try:
             return self._opener.open(request, timeout=timeout)
         except URLError as exc:
-            if request.full_url.startswith("https://") and self._is_cert_error(exc):
+            if (
+                self._tolerant_opener is not None
+                and request.full_url.startswith("https://")
+                and self._is_cert_error(exc)
+            ):
                 return self._tolerant_opener.open(request, timeout=timeout)
             raise
 

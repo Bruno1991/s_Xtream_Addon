@@ -22,7 +22,9 @@ class XtreamClient:
         self.host = self._normalize_host(host) if host.strip() else ""
         self.username = username.strip()
         self.password = password.strip()
-        self.http = http or HttpClient()
+        # O painel Xtream costuma usar certificado autoassinado: só este cliente
+        # pode cair para TLS tolerante (e apenas em falha de certificado).
+        self.http = http or HttpClient(allow_insecure_fallback=True)
 
     @staticmethod
     def _normalize_host(host: str) -> str:
