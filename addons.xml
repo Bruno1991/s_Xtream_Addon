@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-  <addon id="plugin.audio.sradio" name="sRadio" version="1.0.6" provider-name="Saile">
+  <addon id="plugin.audio.sradio" name="sRadio" version="1.1.0" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
-      <import addon="resource.images.sxtream" version="1.0.4" />
-      <import addon="script.module.sxtream.core" version="1.0.3" />
+      <import addon="resource.images.sxtream" version="1.0.5" />
+      <import addon="script.module.sxtream.core" version="1.1.0" />
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
       <provides>audio video</provides>
@@ -17,19 +17,19 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.0.6 - Proteção HTTP contra esquemas inválidos e respostas gigantes, correção de handle em falha de stream e cancelamento limpo do teclado de busca.</news>
+      <news>1.1.0 - Listas de radios agora abrem em InfoWall, como os demais add-ons sXtream.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
       </assets>
     </extension>
   </addon>
-  <addon id="plugin.video.sxtream" name="sXtream" version="1.0.0" provider-name="Saile">
+  <addon id="plugin.video.sxtream" name="sXtream" version="1.1.0" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
-      <import addon="resource.images.sxtream" version="1.0.3" />
-      <import addon="script.module.sxtream.core" version="1.0.3" />
-      <import addon="script.module.sxtream.epg" version="1.4.5" />
+      <import addon="resource.images.sxtream" version="1.0.5" />
+      <import addon="script.module.sxtream.core" version="1.1.0" />
+      <import addon="script.module.sxtream.epg" version="1.4.6" />
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
       <provides>video</provides>
@@ -42,14 +42,14 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.0.0 - Primeira release do sXtream para Kodi: cliente IPTV Xtream Codes (Ao Vivo, Filmes, Series) com EPG, controle parental, sincronizacao LAN e auto-atualizacao pelo repositorio sXtream.</news>
+      <news>1.1.0 - Novo icone sTv e visualizacao InfoWall aplicada em todo o add-on.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
       </assets>
     </extension>
   </addon>
-  <addon id="repository.sxtream" name="sXtream Repo" version="1.0.0" provider-name="Saile">
+  <addon id="repository.sxtream" name="sXtream Repo" version="1.0.1" provider-name="Saile">
     <extension point="xbmc.addon.repository" name="sXtream Repo">
       <dir minversion="19.0.0">
         <info compressed="false">https://bruno1991.github.io/s_Xtream_Addon/addons.xml</info>
@@ -68,14 +68,14 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.0.0 - Repositorio oficial do ecossistema sXtream no GitHub Pages.</news>
+      <news>1.0.1 - Novo icone do repositorio.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
       </assets>
     </extension>
   </addon>
-  <addon id="resource.images.sxtream" name="sXtream Artwork" version="1.0.4" provider-name="Saile">
+  <addon id="resource.images.sxtream" name="sXtream Artwork" version="1.0.5" provider-name="Saile">
     <extension point="kodi.resource.images" compile="false" />
     <extension point="xbmc.addon.metadata">
       <summary lang="pt_BR">Artes compartilhadas do ecossistema sXtream.</summary>
@@ -83,17 +83,17 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.0.4 - Novos ícones dedicados do Google Fonts Material Symbols para todos os menus do sRadio.</news>
+      <news>1.0.5 - Glifos de menu e de notificacao redesenhados em branco.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
       </assets>
     </extension>
   </addon>
-  <addon id="script.module.sxtream.core" name="sXtream Core" version="1.0.3" provider-name="Saile">
+  <addon id="script.module.sxtream.core" name="sXtream Core" version="1.1.0" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
-      <import addon="resource.images.sxtream" version="1.0.0" />
+      <import addon="resource.images.sxtream" version="1.0.5" />
     </requires>
     <extension point="xbmc.python.module" library="lib" />
     <extension point="xbmc.addon.metadata">
@@ -102,17 +102,17 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.0.3 - Sanitização centralizada de mensagens de erro sem vazamento de URLs ou credenciais.</news>
+      <news>1.1.0 - Novo modulo views: forcador de InfoWall compartilhado entre os add-ons.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
       </assets>
     </extension>
   </addon>
-  <addon id="script.module.sxtream.epg" name="sXtream EPG" version="1.4.5" provider-name="Saile">
+  <addon id="script.module.sxtream.epg" name="sXtream EPG" version="1.4.6" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
-      <import addon="script.module.sxtream.core" version="1.0.3" />
+      <import addon="script.module.sxtream.core" version="1.1.0" />
     </requires>
     <extension point="xbmc.python.module" library="lib" />
     <extension point="xbmc.addon.metadata">
@@ -121,7 +121,7 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.4.5 - Resolução de canais EPG em lote (1 conexão SQLite por categoria) e proteção defensiva contra respostas nulas na API Claro TV+.</news>
+      <news>1.4.6 - Novo icone do modulo EPG.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
