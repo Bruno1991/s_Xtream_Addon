@@ -8,24 +8,31 @@ Cada lote = 1 commit local `refactor(area): lote N` ou `style: lote N`. Testes +
 
 ## Lotes
 
-- [ ] **Lote 1 — Tooling (sem tocar em código):** `pyproject.toml` com `[tool.ruff]`
-      (line-length 100, aspas duplas, isort; ignora BLE001/S110/S112 por serem
-      defensivos intencionais na borda Kodi/Xtream) e `.editorconfig`.
-- [ ] **Lote 2 — Formatação mecânica:** `ruff format` + ordenação de imports
-      (`ruff check --fix` só das regras de formatação/imports). Commit separado;
-      hash em `.git-blame-ignore-revs`.
-- [ ] **Lote 3 — Nomes internos:** revisar nomes privados/locais. Código já
-      consistente (origem única); esperado mínimo/nenhum.
-- [ ] **Lote 4 — Padrões de código (seguros):** f-strings (`UP031`), remover
-      headers `# -*- coding -*-` (`UP009`), `RUF100` (noqa inútil) e `SIM`/`PIE`
-      triviais que não mudam comportamento. `--fix` revisado arquivo a arquivo.
-- [ ] **Lote 5 — Estrutura de arquivos:** estrutura já é a exigida pelo Kodi;
-      conferir e, se necessário, pequenos ajustes com `git mv`. Esperado mínimo.
+- [x] **Lote 1 — Tooling:** `pyproject.toml` (`[tool.ruff]` line-length 100, aspas
+      duplas, isort; ignora BLE001/S110/S112) e `.editorconfig`. ruff 132→57.
+- [x] **Lote 2 — Formatação mecânica:** `ruff format` (8 arquivos) + imports.
+      Commit separado; hash em `.git-blame-ignore-revs`.
+- [x] **Lote 3 — Nomes internos:** código de origem única, já consistente — nada
+      a renomear.
+- [x] **Lote 4 — Padrões de código (seguros):** removidos headers `# -*- coding -*-`
+      (`UP009`), `RUF100` e `SIM`/`PIE` triviais. `%`-formatting mantido (evitar
+      churn sem ganho); `except` defensivo mantido (intencional).
+- [x] **Lote 5 — Estrutura de arquivos:** já é a exigida pelo Kodi; sem mudanças.
 - [ ] **Lote 6 — Arquitetura e contratos (revisão manual, item a item):**
       - Dividir `sxtream/bootstrap.py` (868 linhas) em sub-módulos por ação de
         navegação (não mudar o contrato `plugin://`/actions).
       - Avaliar `sradio/bootstrap.py` (599) e `sxtream_epg/normalizer.py` (594).
       - **Não executar sem aprovação item a item.**
+
+> **Lote 6 adiado:** executar só depois de validar o estado atual dentro do Kodi
+> (E2E), para ter um baseline funcional antes de dividir `bootstrap.py`.
+
+## Para o /security-review (regras S* do ruff)
+
+- `S608` (10) SQL montado por f-string em `sxtream_epg` — avaliar parametrização.
+- `S314` (4) `xml.etree` em parsing de XMLTV — avaliar entrada não confiável.
+- `S324` (1) `hashlib.md5` — é checksum de repositório (não-cripto); aceitável.
+- `S104` (1) bind `0.0.0.0` no `lan_sync` — por design (descoberta na LAN); avaliar.
 
 ## Fora de escopo (não corrigir aqui)
 

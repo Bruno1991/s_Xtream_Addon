@@ -62,7 +62,9 @@ Duplicação pequena entre add-ons isolados é aceitável.
 - **Nada de credenciais** em log/exceção/commit; TLS tolerante só onde documentado.
 - **Sem dependências pip** embarcadas (Fire Stick). `scripts/` pode usar libs de
   desenvolvimento (ex.: Pillow) — nunca o add-on.
-- Formatação de strings: **f-strings** (não `%`), exceto onde o `%` é exigido.
+- Formatação de strings: **prefira f-strings** em código novo. O `%`-formatting já
+  existente é aceitável quando legível (não foi convertido em massa para evitar
+  churn sem ganho claro).
 
 ## Tipagem e documentação
 
