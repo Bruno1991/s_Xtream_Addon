@@ -120,6 +120,16 @@ def build():
         fh.write(md5)
     print("addons.xml md5:", md5)
 
+    # Zip do repositório na RAIZ do Pages: ao navegar a fonte HTTP em
+    # "Instalar de um arquivo ZIP", o Kodi lista os arquivos do nível atual;
+    # com o zip na raiz ele aparece direto, sem precisar descer em zips/.
+    repo_entry = next((c for c in catalogo if c[0] == "repository.sxtream"), None)
+    if repo_entry:
+        rid, _rn, rv, _rs = repo_entry
+        root_zip_src = os.path.join(ZIPS_DIR, rid, "%s-%s.zip" % (rid, rv))
+        if os.path.exists(root_zip_src):
+            shutil.copy2(root_zip_src, os.path.join(REPO_DIR, "%s-%s.zip" % (rid, rv)))
+
     write_autoindex(ZIPS_DIR)
     write_landing(catalogo)
     print("repo pronto em:", REPO_DIR)
@@ -158,7 +168,9 @@ def write_landing(catalogo):
     repo_zip_link = ""
     if repo_entry:
         aid, _n, v, _s = repo_entry
-        repo_zip_link = "zips/%s/%s-%s.zip" % (aid, aid, v)
+        # Zip na raiz do Pages (copiado em build()): o Kodi acha direto ao
+        # navegar a fonte, e o download humano também funciona.
+        repo_zip_link = "%s-%s.zip" % (aid, v)
     table = "\n".join(rows)
     with open(tpl_path, encoding="utf-8") as fh:
         tpl = fh.read()
