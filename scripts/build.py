@@ -15,6 +15,7 @@ repository.sxtream busca addons.xml e zips/ para a atualização automática.
 
 Uso: python scripts/build.py
 """
+
 import hashlib
 import os
 import shutil
@@ -111,8 +112,9 @@ def build():
 
     # addons.xml + md5
     ET.indent(addons_root, space="  ")
-    xml_bytes = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + \
-        ET.tostring(addons_root, encoding="utf-8")
+    xml_bytes = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ET.tostring(
+        addons_root, encoding="utf-8"
+    )
     addons_xml_path = os.path.join(REPO_DIR, "addons.xml")
     with open(addons_xml_path, "wb") as fh:
         fh.write(xml_bytes)
@@ -132,12 +134,11 @@ def write_autoindex(base):
         dirs.sort()
         files.sort()
         entries = ['<a href="%s/">%s/</a>' % (d, d) for d in dirs]
-        entries += ['<a href="%s">%s</a>' % (f, f)
-                    for f in files if f != "index.html"]
+        entries += ['<a href="%s">%s</a>' % (f, f) for f in files if f != "index.html"]
         rel = os.path.relpath(root, REPO_DIR).replace(os.sep, "/")
         title = rel + "/"
         html = (
-            "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
+            '<!DOCTYPE html>\n<html><head><meta charset="utf-8">'
             "<title>%s</title></head><body>\n<h1>%s</h1>\n%s\n</body></html>\n"
             % (title, title, "<br>\n".join(entries))
         )
@@ -154,7 +155,7 @@ def write_landing(catalogo):
     for aid, name, version, summary in catalogo:
         rows.append(
             "<tr><td><code>%s</code></td><td>%s</td><td>%s</td>"
-            "<td><a href=\"zips/%s/%s-%s.zip\">baixar .zip</a></td></tr>"
+            '<td><a href="zips/%s/%s-%s.zip">baixar .zip</a></td></tr>'
             % (name, aid, version, aid, aid, version)
         )
     repo_zip_link = ""

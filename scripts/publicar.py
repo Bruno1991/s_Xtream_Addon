@@ -14,6 +14,7 @@ Uso:
   python scripts/publicar.py --so-build      # só valida e empacota
   python scripts/publicar.py --pages         # também publica repo/ no gh-pages
 """
+
 import argparse
 import os
 import shutil
@@ -58,6 +59,7 @@ def zip_repo():
 
 def tag_and_release(version):
     import glob
+
     tag = "v%s" % version
     run(["git", "tag", "-a", tag, "-m", "sXtream Kodi %s" % tag])
     run(["git", "push", "origin", tag])
@@ -66,10 +68,20 @@ def tag_and_release(version):
     assets = sorted(glob.glob(os.path.join(BUILD_DIR, "*.zip")))
     if repo_zip not in assets:
         assets.append(repo_zip)
-    run(["gh", "release", "create", tag, *assets,
-         "--title", "sXtream Kodi %s" % tag,
-         "--notes", "Ecossistema sXtream para Kodi — versão %s. "
-                    "Instale o repository.sxtream para atualização automática." % version])
+    run(
+        [
+            "gh",
+            "release",
+            "create",
+            tag,
+            *assets,
+            "--title",
+            "sXtream Kodi %s" % tag,
+            "--notes",
+            "Ecossistema sXtream para Kodi — versão %s. "
+            "Instale o repository.sxtream para atualização automática." % version,
+        ]
+    )
 
 
 def publish_pages():
@@ -82,10 +94,18 @@ def publish_pages():
     try:
         # Prioriza o gh-pages REMOTO (evita history divergente/non-fast-forward).
         subprocess.run(["git", "fetch", "origin", "gh-pages"], cwd=ROOT)
-        remote = subprocess.run(["git", "show-ref", "--verify", "--quiet",
-                                 "refs/remotes/origin/gh-pages"], cwd=ROOT).returncode == 0
-        local = subprocess.run(["git", "show-ref", "--verify", "--quiet",
-                                "refs/heads/gh-pages"], cwd=ROOT).returncode == 0
+        remote = (
+            subprocess.run(
+                ["git", "show-ref", "--verify", "--quiet", "refs/remotes/origin/gh-pages"], cwd=ROOT
+            ).returncode
+            == 0
+        )
+        local = (
+            subprocess.run(
+                ["git", "show-ref", "--verify", "--quiet", "refs/heads/gh-pages"], cwd=ROOT
+            ).returncode
+            == 0
+        )
         if local:
             run(["git", "branch", "-D", "gh-pages"])
         if remote:
@@ -105,8 +125,9 @@ def publish_pages():
         # .nojekyll: impede o Jekyll de esconder pastas/arquivos do feed.
         open(os.path.join(tmp, ".nojekyll"), "w").close()
         subprocess.run(["git", "add", "-A"], cwd=tmp, check=True)
-        subprocess.run(["git", "commit", "-m", "chore(pages): atualiza repo Kodi sXtream"],
-                       cwd=tmp, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "chore(pages): atualiza repo Kodi sXtream"], cwd=tmp, check=True
+        )
         subprocess.run(["git", "push", "origin", "gh-pages"], cwd=tmp, check=True)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", tmp], cwd=ROOT)

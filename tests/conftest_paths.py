@@ -4,6 +4,7 @@
 Importado pelos módulos de teste. Mantém os testes rodando sem o Kodi instalado:
 só o código Python puro (sem import de xbmc*) é exercitado aqui.
 """
+
 import os
 import sys
 

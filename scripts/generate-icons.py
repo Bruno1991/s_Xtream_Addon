@@ -10,6 +10,7 @@ Uso:
   python scripts/generate-icons.py
   SXTREAM_APP=/caminho/para/s_Xtream_App python scripts/generate-icons.py
 """
+
 import os
 
 from PIL import Image, ImageDraw, ImageFont
@@ -43,8 +44,11 @@ def icon_from_app(res, size=512):
 
 
 def fanart_from_app(res, w=1280, h=720):
-    for rel in ("drawable-xxxhdpi/banner.png", "drawable-xxhdpi/banner.png",
-                "drawable-xhdpi/banner.png"):
+    for rel in (
+        "drawable-xxxhdpi/banner.png",
+        "drawable-xxhdpi/banner.png",
+        "drawable-xhdpi/banner.png",
+    ):
         path = os.path.join(res, *rel.split("/"))
         if os.path.exists(path):
             return Image.open(path).convert("RGB").resize((w, h), Image.LANCZOS)
@@ -53,12 +57,15 @@ def fanart_from_app(res, w=1280, h=720):
 
 # ----- fallback desenhado (sem as artes do app) -----------------------------
 
+
 def _grad(w, h, top=(18, 18, 28), bottom=(34, 20, 48)):
     img = Image.new("RGB", (w, h), top)
     d = ImageDraw.Draw(img)
     for y in range(h):
         t = y / max(1, h - 1)
-        d.line([(0, y), (w, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
+        d.line(
+            [(0, y), (w, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+        )
     return img
 
 
@@ -77,8 +84,12 @@ def icon_fallback(size=512):
     f = _font(int(size * 0.3))
     label = "sX"
     b = d.textbbox((0, 0), label, font=f)
-    d.text(((size - (b[2] - b[0])) / 2 - b[0], (size - (b[3] - b[1])) / 2 - b[1]),
-           label, font=f, fill=(245, 245, 250))
+    d.text(
+        ((size - (b[2] - b[0])) / 2 - b[0], (size - (b[3] - b[1])) / 2 - b[1]),
+        label,
+        font=f,
+        fill=(245, 245, 250),
+    )
     return img
 
 

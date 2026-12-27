@@ -831,7 +831,9 @@ def run(argv: list[str]) -> None:
             from sxtream_core.notifications import notify_success
 
             added = app.catalog.toggle_favorite(section, stream_id)
-            notify_success("sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos")
+            notify_success(
+                "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
+            )
             xbmc.executebuiltin("Container.Refresh")
             return
 
@@ -846,7 +848,9 @@ def run(argv: list[str]) -> None:
                 tuple(variant.item_id for variant in group.variants) if group is not None else ()
             )
             added = app.catalog.toggle_channel_favorite(channel_key, legacy_item_ids)
-            notify_success("sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos")
+            notify_success(
+                "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
+            )
             xbmc.executebuiltin("Container.Refresh")
             return
 

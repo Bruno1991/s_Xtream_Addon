@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Sanitização de mensagens de erro: nunca vazar URL, credencial ou caminho local."""
+
 import unittest
 
 import conftest_paths  # noqa: F401  (ajusta sys.path)
