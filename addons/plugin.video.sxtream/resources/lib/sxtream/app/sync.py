@@ -23,6 +23,7 @@ _STREAM_ACTIONS = {
     "vod": "get_vod_streams",
     "series": "get_series",
 }
+SECTION_TITLES = {"live": "TV ao Vivo", "vod": "Filmes", "series": "Séries"}
 _UPSERT_CHUNK_SIZE = 500
 
 
@@ -119,21 +120,10 @@ def _upsert_items_in_chunks(app: AppContainer, items: list[MediaItem]) -> None:
         app.catalog.upsert_media_items(items[offset : offset + _UPSERT_CHUNK_SIZE])
 
 
-def _finalize_section_sync(app: AppContainer, section: str, generation_id: int) -> None:
-    app.catalog.clean_obsolete_categories(section, generation_id)
-    app.catalog.clean_obsolete_items(section, generation_id)
-    app.catalog.mark_catalog_synced(section, generation_id)
-
-
 def ensure_categories_loaded(app: AppContainer, section: str) -> None:
     """Carrega sob demanda as categorias da seção para o SQLite se ainda não existirem."""
-    existing = app.catalog.get_categories(section)
-    try:
-        ttl_hours = int(app.settings.get("cache_ttl_hours", "12"))
-    except (TypeError, ValueError):
-        ttl_hours = 12
-    if existing and app.catalog.is_cache_valid(section, ttl_hours):
-        return
+    if app.catalog.get_categories(section):
+        return  # o serviço atualiza em segundo plano; a tela não espera o painel
 
     if not app.xtream.is_configured:
         from sxtream_core.notifications import notify_info
@@ -181,64 +171,42 @@ def ensure_streams_loaded(app: AppContainer, section: str, category_id: str) -> 
         notify_error("sXtream", f"Erro ao carregar mídias: {sanitize_error_message(exc)}")
 
 
-def sync_live_catalog(
+def sync_section_catalog(
     app: AppContainer,
+    section: str,
     raw_streams: object | None = None,
 ) -> dict[str, int]:
-    """Atualiza toda a TV ao vivo durante uma ação manual de sincronização."""
-    if not app.xtream.is_configured:
-        raise ValueError("Dados Xtream não configurados")
-
+    """Atualiza uma seção inteira; resposta ruim do painel gera erro e não apaga nada."""
     generation_id = int(time.time())
-    app.catalog.begin_catalog_sync(("live",))
-    raw_categories = app.xtream.request("get_live_categories")
-    categories = _parse_categories("live", generation_id, raw_categories)
-    if not categories:
-        raise ValueError("O provedor retornou categorias de TV vazias")
+    raw_categories = app.xtream.request(_CATEGORY_ACTIONS[section])
+    if raw_streams is None:
+        raw_streams = app.xtream.request(_STREAM_ACTIONS[section])
+    # Conta vencida ou painel com defeito responde um objeto no lugar da lista.
+    if not isinstance(raw_categories, list) or not isinstance(raw_streams, list):
+        raise ValueError("O provedor não devolveu a lista")
+
+    categories = _parse_categories(section, generation_id, raw_categories)
+    streams = _parse_streams(section, generation_id, raw_streams)
+    # Vazio só vale para quem nunca teve conteúdo nesta seção (plano sem séries, por exemplo).
+    if (not categories and app.catalog.get_categories(section)) or (
+        not streams and app.catalog.has_media_items(section)
+    ):
+        raise ValueError("O provedor devolveu a lista vazia")
+
     app.catalog.upsert_categories(categories)
-
-    streams_payload = app.xtream.request("get_live_streams") if raw_streams is None else raw_streams
-    streams = _parse_streams("live", generation_id, streams_payload)
-    if not streams:
-        raise ValueError("O provedor retornou canais de TV vazios")
     _upsert_items_in_chunks(app, streams)
-
-    _finalize_section_sync(app, "live", generation_id)
-    if hasattr(app.catalog, "optimize"):
-        app.catalog.optimize()
+    app.catalog.clean_obsolete_categories(section, generation_id)
+    app.catalog.clean_obsolete_items(section, generation_id)
+    app.catalog.mark_catalog_synced(section, generation_id)
+    app.catalog.optimize()
     return {"category_count": len(categories), "stream_count": len(streams)}
 
 
-def sync_section_catalog(app: AppContainer, section: str) -> dict[str, int]:
-    """Sincroniza uma seção específica (live, vod ou series) silenciosamente no SQLite."""
-    cat_action = _CATEGORY_ACTIONS.get(section, "")
-    stream_action = _STREAM_ACTIONS.get(section, "")
-    if not app.xtream.is_configured or not cat_action or not stream_action:
-        return {"category_count": 0, "stream_count": 0}
-
-    generation_id = int(time.time())
-    app.catalog.begin_catalog_sync((section,))
-
-    parsed_cats = _parse_categories(section, generation_id, app.xtream.request(cat_action))
-    if parsed_cats:
-        app.catalog.upsert_categories(parsed_cats)
-
-    parsed_streams = _parse_streams(section, generation_id, app.xtream.request(stream_action))
-    if parsed_streams:
-        _upsert_items_in_chunks(app, parsed_streams)
-
-    _finalize_section_sync(app, section, generation_id)
-    if hasattr(app.catalog, "optimize"):
-        app.catalog.optimize()
-
-    return {"category_count": len(parsed_cats), "stream_count": len(parsed_streams)}
-
-
 def sync_full_catalog(app: AppContainer) -> bool:
-    """Sincroniza todas as categorias e canais/filmes/séries com barra de progresso."""
-    if not app.xtream.is_configured:
-        from sxtream_core.notifications import notify_error
+    """Sincroniza todas as seções com barra de progresso; a falha de uma não para as outras."""
+    from sxtream_core.notifications import notify_error, sanitize_error_message
 
+    if not app.xtream.is_configured:
         notify_error("sXtream", "Preencha URL, Usuário e Senha nas configurações")
         return False
 
@@ -246,48 +214,21 @@ def sync_full_catalog(app: AppContainer) -> bool:
 
     dialog = xbmcgui.DialogProgress()
     dialog.create("sXtream", "Sincronizando Catálogo Completo...")
-
+    failures = []
     try:
-        generation_id = int(time.time())
-        sections = [("live", "TV ao Vivo"), ("vod", "VOD"), ("series", "Séries")]
-        app.catalog.begin_catalog_sync([section for section, _title in sections])
-
-        for idx, (section, title) in enumerate(sections):
-            pct_base = int((idx / len(sections)) * 100)
-            dialog.update(pct_base, f"Baixando categorias de {title}...")
-
-            raw_cats = app.xtream.request(_CATEGORY_ACTIONS[section])
-            parsed_cats = _parse_categories(section, generation_id, raw_cats)
-            if not parsed_cats:
-                raise ValueError(f"O provedor retornou categorias vazias para {title}")
-            app.catalog.upsert_categories(parsed_cats)
-
+        for index, (section, title) in enumerate(SECTION_TITLES.items()):
             if dialog.iscanceled():
                 return False
-
-            dialog.update(pct_base + 15, f"Baixando lista de {title}...")
-            raw_streams = app.xtream.request(_STREAM_ACTIONS[section])
-            parsed_streams = _parse_streams(section, generation_id, raw_streams)
-            if not parsed_streams:
-                raise ValueError(f"O provedor retornou conteúdo vazio para {title}")
-            _upsert_items_in_chunks(app, parsed_streams)
-
-            if dialog.iscanceled():
-                return False
-
-        dialog.update(95, "Limpando registros antigos...")
-        for section, _ in sections:
-            _finalize_section_sync(app, section, generation_id)
-
-        if hasattr(app.catalog, "optimize"):
-            app.catalog.optimize()
+            dialog.update(index * 100 // len(SECTION_TITLES), f"Atualizando {title}...")
+            try:
+                sync_section_catalog(app, section)
+            except Exception as exc:
+                failures.append(f"{title}: {sanitize_error_message(exc)}")
+        if failures:
+            notify_error("sXtream", f"Falha na sincronização. {' | '.join(failures)}")
+            return False
         dialog.update(100, "Catálogo sincronizado com sucesso!")
         time.sleep(0.5)
         return True
-    except Exception as exc:
-        from sxtream_core.notifications import notify_error, sanitize_error_message
-
-        notify_error("sXtream", f"Falha na sincronização: {sanitize_error_message(exc)}")
-        return False
     finally:
         dialog.close()

@@ -6,11 +6,10 @@ Keep Kodi imports out of this package so services remain unit-testable.
 from __future__ import annotations
 
 import os
-import threading
 import time
 from collections.abc import Sequence
 from contextlib import suppress
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 from sxtream.persistence.database import Database
 from sxtream.persistence.repository import CatalogRepository
@@ -31,11 +30,6 @@ _ACTIVE_SERVER_TTL_S = 1800
 
 class AppContainer:
     """Dependency injection container for the application."""
-
-    _epg_sync_lock: ClassVar[threading.Lock] = threading.Lock()
-    _epg_syncing: ClassVar[bool] = False
-    _catalog_sync_lock: ClassVar[threading.Lock] = threading.Lock()
-    _catalog_syncing: ClassVar[set[str]] = set()
 
     def __init__(self, settings: dict[str, str]) -> None:
         self.settings = settings
@@ -129,75 +123,25 @@ class AppContainer:
         age_seconds = int(time.time()) - int(status["synced_at_utc"])
         return age_seconds < (ttl_hours * 3600)
 
-    def trigger_background_epg_sync_if_expired(self) -> bool:
-        """Dispara auto-atualização silenciosa em background se o cache do EPG expirou."""
-        if self.settings.get("epg_enabled", "true").lower() == "false":
-            return False
-        if self.is_epg_cache_valid():
-            return False
+    def expired_catalog_sections(self) -> list[str]:
+        """Seções que nunca foram sincronizadas por inteiro ou cuja validade passou."""
+        from sxtream.app.sync import SECTION_TITLES
 
-        with AppContainer._epg_sync_lock:
-            if AppContainer._epg_syncing:
-                return False
-            AppContainer._epg_syncing = True
-
-        def _bg_worker() -> None:
-            try:
-                self.sync_epg(refresh_live_catalog=False)
-            except Exception:
-                pass
-            finally:
-                with AppContainer._epg_sync_lock:
-                    AppContainer._epg_syncing = False
-
-        thread = threading.Thread(target=_bg_worker, daemon=True, name="sXtream-EpgSync")
-        thread.start()
-        return True
-
-    def trigger_background_catalog_sync_if_expired(self, section: str | None = None) -> bool:
-        """Dispara sincronização de catálogo em segundo plano se expirado pelo TTL."""
         if not self.xtream.is_configured:
-            return False
-
+            return []
         try:
             ttl_hours = int(self.settings.get("cache_ttl_hours", "12") or 12)
         except (ValueError, TypeError):
             ttl_hours = 12
+        return [
+            section
+            for section in SECTION_TITLES
+            if not self.catalog.is_cache_valid(section, ttl_hours)
+        ]
 
-        target_sections = [section] if section else ["live", "vod", "series"]
-        triggered = False
-
-        for sec in target_sections:
-            if not sec:
-                continue
-            if self.catalog.get_categories(sec) and self.catalog.is_cache_valid(sec, ttl_hours):
-                continue
-
-            with AppContainer._catalog_sync_lock:
-                if sec in AppContainer._catalog_syncing:
-                    continue
-                AppContainer._catalog_syncing.add(sec)
-
-            def _catalog_worker(target_sec: str = sec) -> None:
-                try:
-                    from sxtream.app.sync import sync_section_catalog
-
-                    sync_section_catalog(self, target_sec)
-                except Exception:
-                    pass
-                finally:
-                    with AppContainer._catalog_sync_lock:
-                        AppContainer._catalog_syncing.discard(target_sec)
-
-            thread = threading.Thread(
-                target=_catalog_worker,
-                daemon=True,
-                name=f"sXtream-CatalogSync-{sec}",
-            )
-            thread.start()
-            triggered = True
-
-        return triggered
+    def is_epg_expired(self) -> bool:
+        enabled = self.settings.get("epg_enabled", "true").lower() != "false"
+        return enabled and not self.is_epg_cache_valid()
 
     @property
     def lan_account(self) -> Account | None:
@@ -268,11 +212,10 @@ class AppContainer:
         """Sincroniza o guia oficial da Claro TV+ com fallback para XMLTV e Xtream API."""
         live_streams: object | None = None
         if refresh_live_catalog:
-            from sxtream.app.sync import sync_live_catalog
+            from sxtream.app.sync import sync_section_catalog
 
-            if hasattr(self.xtream, "request"):
-                live_streams = self.xtream.request("get_live_streams")
-            sync_live_catalog(self, raw_streams=live_streams)
+            live_streams = self.xtream.request("get_live_streams")
+            sync_section_catalog(self, "live", raw_streams=live_streams)
 
         if hasattr(self.epg, "sync_claro"):
             with suppress(Exception):

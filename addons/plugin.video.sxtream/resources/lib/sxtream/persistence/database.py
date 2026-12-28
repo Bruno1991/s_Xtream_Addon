@@ -234,121 +234,137 @@ class Database:
             connection.execute("PRAGMA optimize")
 
     def initialize(self) -> None:
+        """Cria ou migra o banco; já pronto, só lê, para não disputar a escrita a cada clique.
+
+        Tabela ou gatilho novo só chega a quem já tem o banco se a versão do schema subir.
+        """
         with self.connect() as connection:
-            connection.executescript(SCHEMA)
-            self.fts_available = _setup_fts(connection)
-
-            row = connection.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
-            if row is None:
-                connection.execute(
-                    "INSERT INTO schema_version(version) VALUES (?)",
-                    (CURRENT_SCHEMA_VERSION,),
+            ready = connection.execute("PRAGMA user_version").fetchone()[0]
+            if ready == CURRENT_SCHEMA_VERSION:
+                self.fts_available = (
+                    connection.execute(
+                        "SELECT 1 FROM sqlite_master WHERE name = 'media_items_fts'"
+                    ).fetchone()
+                    is not None
                 )
-                _ensure_covering_indexes(connection)
                 return
+            self._create_or_migrate(connection)
+            connection.execute(f"PRAGMA user_version = {CURRENT_SCHEMA_VERSION}")
 
-            version = int(row["version"])
-            if version > CURRENT_SCHEMA_VERSION:
-                raise RuntimeError(f"Schema sXtream não suportado: {version}")
+    def _create_or_migrate(self, connection: sqlite3.Connection) -> None:
+        connection.executescript(SCHEMA)
+        self.fts_available = _setup_fts(connection)
 
-            if version < 4:
-                columns = {
-                    str(item["name"])
-                    for item in connection.execute("PRAGMA table_info(media_items)").fetchall()
-                }
-                if "epg_id" not in columns:
-                    connection.execute(
-                        "ALTER TABLE media_items ADD COLUMN epg_id TEXT NOT NULL DEFAULT ''"
-                    )
-                connection.execute("DROP TABLE IF EXISTS epg_programs")
-                connection.execute("UPDATE schema_version SET version = ?", (4,))
+        row = connection.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
+        if row is None:
+            connection.execute(
+                "INSERT INTO schema_version(version) VALUES (?)",
+                (CURRENT_SCHEMA_VERSION,),
+            )
+            _ensure_covering_indexes(connection)
+            return
 
-            if version < 5:
-                if self.fts_available:
-                    _drop_fts_triggers(connection)
-                columns = {
-                    str(item["name"])
-                    for item in connection.execute("PRAGMA table_info(media_items)").fetchall()
-                }
-                if "source_name" not in columns:
-                    connection.execute(
-                        "ALTER TABLE media_items ADD COLUMN source_name TEXT NOT NULL DEFAULT ''"
-                    )
-                if "normalized_name" not in columns:
-                    connection.execute(
-                        "ALTER TABLE media_items "
-                        "ADD COLUMN normalized_name TEXT NOT NULL DEFAULT ''"
-                    )
+        version = int(row["version"])
+        if version > CURRENT_SCHEMA_VERSION:
+            raise RuntimeError(f"Schema sXtream não suportado: {version}")
 
-                from sxtream_epg import (
-                    clean_channel_title,
-                    normalize_channel_name,
-                    normalize_search_term,
+        if version < 4:
+            columns = {
+                str(item["name"])
+                for item in connection.execute("PRAGMA table_info(media_items)").fetchall()
+            }
+            if "epg_id" not in columns:
+                connection.execute(
+                    "ALTER TABLE media_items ADD COLUMN epg_id TEXT NOT NULL DEFAULT ''"
+                )
+            connection.execute("DROP TABLE IF EXISTS epg_programs")
+            connection.execute("UPDATE schema_version SET version = ?", (4,))
+
+        if version < 5:
+            if self.fts_available:
+                _drop_fts_triggers(connection)
+            columns = {
+                str(item["name"])
+                for item in connection.execute("PRAGMA table_info(media_items)").fetchall()
+            }
+            if "source_name" not in columns:
+                connection.execute(
+                    "ALTER TABLE media_items ADD COLUMN source_name TEXT NOT NULL DEFAULT ''"
+                )
+            if "normalized_name" not in columns:
+                connection.execute(
+                    "ALTER TABLE media_items ADD COLUMN normalized_name TEXT NOT NULL DEFAULT ''"
                 )
 
-                rows = connection.execute(
-                    "SELECT media_type, item_id, name FROM media_items"
-                ).fetchall()
-                updates = []
-                for item in rows:
-                    source_name = str(item["name"])
-                    if str(item["media_type"]) == "live":
-                        display_name = clean_channel_title(source_name)
-                        normalized_name = normalize_channel_name(source_name)
-                    else:
-                        display_name = source_name
-                        normalized_name = normalize_search_term(source_name)
-                    updates.append(
-                        (
-                            display_name,
-                            source_name,
-                            normalized_name,
-                            item["media_type"],
-                            item["item_id"],
-                        )
-                    )
-                connection.executemany(
-                    """
-                    UPDATE media_items
-                    SET name = ?, source_name = ?, normalized_name = ?
-                    WHERE media_type = ? AND item_id = ?
-                    """,
-                    updates,
-                )
-                connection.execute("UPDATE schema_version SET version = ?", (5,))
-                if self.fts_available:
-                    _rebuild_fts(connection)
+            from sxtream_epg import (
+                clean_channel_title,
+                normalize_channel_name,
+                normalize_search_term,
+            )
 
-            if version < 8:
-                if self.fts_available:
-                    _drop_fts_triggers(connection)
-
-                from sxtream_epg import normalize_search_term
-
-                rows = connection.execute(
-                    "SELECT media_type, item_id, name, source_name, normalized_name "
-                    "FROM media_items WHERE media_type != 'live' OR normalized_name = ''"
-                ).fetchall()
-                vod_updates = [
+            rows = connection.execute(
+                "SELECT media_type, item_id, name FROM media_items"
+            ).fetchall()
+            updates = []
+            for item in rows:
+                source_name = str(item["name"])
+                if str(item["media_type"]) == "live":
+                    display_name = clean_channel_title(source_name)
+                    normalized_name = normalize_channel_name(source_name)
+                else:
+                    display_name = source_name
+                    normalized_name = normalize_search_term(source_name)
+                updates.append(
                     (
-                        normalize_search_term(str(item["source_name"]) or str(item["name"])),
+                        display_name,
+                        source_name,
+                        normalized_name,
                         item["media_type"],
                         item["item_id"],
                     )
-                    for item in rows
-                ]
-                if vod_updates:
-                    connection.executemany(
-                        "UPDATE media_items SET normalized_name = ? "
-                        "WHERE media_type = ? AND item_id = ?",
-                        vod_updates,
-                    )
-
-                connection.execute(
-                    "UPDATE schema_version SET version = ?",
-                    (CURRENT_SCHEMA_VERSION,),
                 )
-                if self.fts_available:
-                    _rebuild_fts(connection)
+            connection.executemany(
+                """
+                UPDATE media_items
+                SET name = ?, source_name = ?, normalized_name = ?
+                WHERE media_type = ? AND item_id = ?
+                """,
+                updates,
+            )
+            connection.execute("UPDATE schema_version SET version = ?", (5,))
+            if self.fts_available:
+                _rebuild_fts(connection)
 
-            _ensure_covering_indexes(connection)
+        if version < 8:
+            if self.fts_available:
+                _drop_fts_triggers(connection)
+
+            from sxtream_epg import normalize_search_term
+
+            rows = connection.execute(
+                "SELECT media_type, item_id, name, source_name, normalized_name "
+                "FROM media_items WHERE media_type != 'live' OR normalized_name = ''"
+            ).fetchall()
+            vod_updates = [
+                (
+                    normalize_search_term(str(item["source_name"]) or str(item["name"])),
+                    item["media_type"],
+                    item["item_id"],
+                )
+                for item in rows
+            ]
+            if vod_updates:
+                connection.executemany(
+                    "UPDATE media_items SET normalized_name = ? "
+                    "WHERE media_type = ? AND item_id = ?",
+                    vod_updates,
+                )
+
+            connection.execute(
+                "UPDATE schema_version SET version = ?",
+                (CURRENT_SCHEMA_VERSION,),
+            )
+            if self.fts_available:
+                _rebuild_fts(connection)
+
+        _ensure_covering_indexes(connection)

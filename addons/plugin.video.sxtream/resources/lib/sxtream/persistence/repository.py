@@ -65,7 +65,7 @@ class CatalogRepository:
         ON CONFLICT (media_type, category_id) DO UPDATE SET
             name = excluded.name,
             parent_id = excluded.parent_id,
-            generation_id = excluded.generation_id,
+            generation_id = max(generation_id, excluded.generation_id),
             updated_at = CURRENT_TIMESTAMP
         """
         data = [
@@ -95,7 +95,7 @@ class CatalogRepository:
             epg_id = excluded.epg_id,
             source_name = excluded.source_name,
             normalized_name = excluded.normalized_name,
-            generation_id = excluded.generation_id,
+            generation_id = max(generation_id, excluded.generation_id),
             updated_at = CURRENT_TIMESTAMP
         """
         data = [
@@ -208,10 +208,15 @@ class CatalogRepository:
             rows = connection.execute(sql, (media_type, category_id)).fetchall()
         return [self._media_item_from_row(row) for row in rows]
 
-    def has_media_items(self, media_type: str, category_id: str) -> bool:
+    def has_media_items(self, media_type: str, category_id: str | None = None) -> bool:
+        """Há itens salvos na categoria ou, sem ela, na seção inteira?"""
         sql = "SELECT 1 FROM media_items WHERE media_type = ? AND category_id = ? LIMIT 1"
+        params: tuple[str, ...] = (media_type, category_id or "")
+        if category_id is None:
+            sql = "SELECT 1 FROM media_items WHERE media_type = ? LIMIT 1"
+            params = (media_type,)
         with self.db.connect() as connection:
-            return connection.execute(sql, (media_type, category_id)).fetchone() is not None
+            return connection.execute(sql, params).fetchone() is not None
 
     def get_media_item(self, media_type: str, item_id: str) -> MediaItem | None:
         with self.db.connect() as connection:
@@ -512,24 +517,6 @@ class CatalogRepository:
                 (media_type, generation_id),
             )
 
-    def begin_catalog_sync(self, media_types: Sequence[str]) -> None:
-        if not media_types:
-            return
-        placeholders = ",".join("?" for _media_type in media_types)
-        with self.db.connect() as connection:
-            connection.execute(
-                f"DELETE FROM catalog_sync_state WHERE media_type IN ({placeholders})",
-                tuple(media_types),
-            )
-
-    def is_catalog_complete(self, media_type: str) -> bool:
-        with self.db.connect() as connection:
-            row = connection.execute(
-                "SELECT 1 FROM catalog_sync_state WHERE media_type = ?",
-                (media_type,),
-            ).fetchone()
-        return row is not None
-
     def update_playback_progress(
         self,
         media_type: str,
@@ -559,20 +546,15 @@ class CatalogRepository:
             return None
 
     def is_cache_valid(self, media_type: str, ttl_hours: int = 12) -> bool:
-        """Verifica se o cache local de uma seção ainda está dentro do TTL configurado."""
-        sql = "SELECT max(updated_at) as last_update FROM categories WHERE media_type = ?"
+        """Verifica se a última sincronização completa da seção ainda está na validade."""
+        sql = (
+            "SELECT 1 FROM catalog_sync_state "
+            "WHERE media_type = ? "
+            "AND completed_at BETWEEN datetime('now', ?) AND datetime('now', '+1 hour')"
+        )
         with self.db.connect() as connection:
-            row = connection.execute(sql, (media_type,)).fetchone()
-            if not row or not row["last_update"]:
-                return False
-
-            check_sql = "SELECT (julianday('now') - julianday(?)) * 24 as diff_hours"
-            diff_row = connection.execute(check_sql, (row["last_update"],)).fetchone()
-            return bool(
-                diff_row
-                and diff_row["diff_hours"] is not None
-                and diff_row["diff_hours"] <= ttl_hours
-            )
+            row = connection.execute(sql, (media_type, f"-{ttl_hours} hours")).fetchone()
+        return row is not None
 
     def get_preference(self, key: str, default: str = "") -> str:
         """Recupera uma preferência persistida no banco local."""

@@ -108,6 +108,9 @@ class NavegacaoTest(unittest.TestCase):
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
+        aviso = mock.patch.object(bootstrap, "notify_addon_in_use")
+        aviso.start()
+        self.addCleanup(aviso.stop)
         self.app = AppContainer(
             {"profile_path": pasta.name, "epg_enabled": "false", "live_max_quality": "hd"}
         )

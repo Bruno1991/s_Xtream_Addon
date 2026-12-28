@@ -7,6 +7,7 @@ from sxtream.app.services import AppContainer
 from sxtream.app.sync import ensure_categories_loaded, ensure_streams_loaded
 from sxtream.domain.catalog import first_backdrop
 from sxtream.domain.models import MediaItem
+from sxtream.events import notify_addon_in_use, notify_data_changed
 from sxtream.navigation_contract import HOME_ENTRIES, SECTION_FIXED_ENTRIES, VALID_SECTIONS
 from sxtream.parental import is_restricted, verify_parental_pin, verify_settings_access
 from sxtream.routing import Request
@@ -299,11 +300,7 @@ def _render_live_channels(
 def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
     from sxtream.ui.directory import add_folder, finish_directory, init_directory
 
-    if hasattr(app, "trigger_background_epg_sync_if_expired"):
-        app.trigger_background_epg_sync_if_expired()
-    if hasattr(app, "trigger_background_catalog_sync_if_expired"):
-        app.trigger_background_catalog_sync_if_expired()
-
+    notify_addon_in_use()
     view_mode = getattr(app, "preferred_view_mode", 54)
     init_directory(request.handle, "movies")
 
@@ -324,11 +321,7 @@ def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
 def _show_section(request: Request, app: AppContainer, section: str, fanart: str) -> None:
     from sxtream.ui.directory import add_folder, finish_directory, init_directory
 
-    if section == "live" and hasattr(app, "trigger_background_epg_sync_if_expired"):
-        app.trigger_background_epg_sync_if_expired()
-    if hasattr(app, "trigger_background_catalog_sync_if_expired"):
-        app.trigger_background_catalog_sync_if_expired(section)
-
+    notify_addon_in_use()
     view_mode = getattr(app, "preferred_view_mode", 54)
     content_type = "tvshows" if section == "series" else "movies"
     init_directory(request.handle, content_type)
@@ -377,9 +370,7 @@ def _show_category(
 ) -> None:
     from sxtream.ui.directory import add_folder, finish_directory, init_directory
 
-    if section == "live" and hasattr(app, "trigger_background_epg_sync_if_expired"):
-        app.trigger_background_epg_sync_if_expired()
-
+    notify_addon_in_use()
     view_mode = getattr(app, "preferred_view_mode", 54)
     content_type = "tvshows" if section == "series" else "movies"
     init_directory(request.handle, content_type)
@@ -834,8 +825,6 @@ def run(argv: list[str]) -> None:
         if section in VALID_SECTIONS and stream_id:
             import xbmc
             from sxtream_core.notifications import notify_success
-
-            from sxtream.service import notify_data_changed
 
             added = app.toggle_favorite(section, stream_id)
             notify_data_changed()

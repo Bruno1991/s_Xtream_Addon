@@ -19,6 +19,13 @@ CONFIG = {
 
 
 class ServicoTest(unittest.TestCase):
+    def setUp(self):
+        self.atualizar_secao = mock.Mock()
+        self.atualizar_guia = mock.Mock()
+
+    def secoes(self):
+        return [chamada.args[1] for chamada in self.atualizar_secao.call_args_list]
+
     def rodar(self, roteiro, tocando=False, **config):
         """Cada item do roteiro é o que o usuário faz em um segundo do Kodi."""
         passos = iter(roteiro)
@@ -27,6 +34,8 @@ class ServicoTest(unittest.TestCase):
             def waitForAbort(self, _segundos):
                 relogio[0] += 1
                 acao = next(passos, "sair")
+                if acao == "usar":
+                    self.onNotification("plugin.video.sxtream", "Other.addon_em_uso", "")
                 if acao == "mudar":
                     self.onNotification("plugin.video.sxtream", "Other.dados_alterados", "")
                 return acao == "sair"
@@ -43,7 +52,11 @@ class ServicoTest(unittest.TestCase):
                 servico, "load_settings", return_value=settings
             ), mock.patch.object(servico, "LanSyncServer") as servidor, mock.patch.object(
                 servico.AppContainer, "sync_lan"
-            ) as sincronizar, mock.patch.object(servico.time, "monotonic", lambda: relogio[0]):
+            ) as sincronizar, mock.patch.object(
+                servico, "sync_section_catalog", self.atualizar_secao
+            ), mock.patch.object(
+                servico.AppContainer, "sync_epg", self.atualizar_guia
+            ), mock.patch.object(servico.time, "monotonic", lambda: relogio[0]):
                 servico.run()
         return servidor, sincronizar
 
@@ -61,6 +74,31 @@ class ServicoTest(unittest.TestCase):
         servidor, sincronizar = self.rodar(["nada"] * 20, lan_sync_enabled="false")
         servidor.assert_not_called()
         sincronizar.assert_not_called()
+
+    def test_atualiza_o_vencido_uma_parte_por_vez_so_com_o_addon_em_uso(self):
+        self.rodar(["nada"] * 30, epg_profile_path=self.pasta_epg())
+        self.assertEqual(self.secoes(), [])
+        self.rodar(["usar"] + ["nada"] * 2, epg_profile_path=self.pasta_epg())
+        self.assertEqual(self.secoes(), ["live", "vod", "series"])
+        self.atualizar_guia.assert_not_called()
+
+    def test_falha_nao_trava_as_outras_partes_nem_insiste(self):
+        self.atualizar_secao.side_effect = RuntimeError("fora")
+        self.rodar(["usar"] * 10, epg_profile_path=self.pasta_epg())
+        self.assertEqual(self.secoes(), ["live", "vod", "series"])
+        self.atualizar_guia.assert_called_once()
+        self.atualizar_secao.reset_mock()
+        self.rodar((["usar"] * 5 + ["nada"] * 300) * 2, epg_profile_path=self.pasta_epg())
+        self.assertEqual(len(self.secoes()), 6)
+
+    def test_nao_atualiza_durante_video(self):
+        self.rodar(["usar"] * 20, tocando=True)
+        self.assertEqual(self.secoes(), [])
+
+    def pasta_epg(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        return pasta.name
 
     def test_servidor_real_encerra_a_thread(self):
         from sxtream.app.lan_sync import Account, LanSyncServer

@@ -59,7 +59,7 @@ def track_playback_progress(
 
     progress = resume_progress_to_save(position, total)
     if progress is not None:
-        from sxtream.service import notify_data_changed
+        from sxtream.events import notify_data_changed
 
         app.catalog.update_playback_progress(media_type, item_id, *progress)
         notify_data_changed()
