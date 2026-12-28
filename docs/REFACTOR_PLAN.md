@@ -18,14 +18,12 @@ Cada lote = 1 commit local `refactor(area): lote N` ou `style: lote N`. Testes +
       (`UP009`), `RUF100` e `SIM`/`PIE` triviais. `%`-formatting mantido (evitar
       churn sem ganho); `except` defensivo mantido (intencional).
 - [x] **Lote 5 — Estrutura de arquivos:** já é a exigida pelo Kodi; sem mudanças.
-- [ ] **Lote 6 — Arquitetura e contratos (revisão manual, item a item):**
-      - Dividir `sxtream/bootstrap.py` (963 linhas) em sub-módulos por ação de
-        navegação (não mudar o contrato `plugin://`/actions).
-      - Avaliar `sradio/bootstrap.py` (608) e `sxtream_epg/normalizer.py` (605).
-      - **Não executar sem aprovação item a item.**
-
-> **Lote 6 adiado:** executar só depois de validar o estado atual dentro do Kodi
-> (E2E), para ter um baseline funcional antes de dividir `bootstrap.py`.
+- [x] **Lote 6 — Arquivos grandes** (aprovado em 28/12/2026, só mudança de lugar):
+      - `sxtream/bootstrap.py` → `bootstrap.py` (rotas), `access.py` (PIN e Kids), `playback.py`,
+        `screens/catalog.py`, `screens/series.py` e `ui/cards.py`.
+      - `sradio/bootstrap.py` → `bootstrap.py`, `screens.py`, `playback.py` e `cards.py`.
+      - `sxtream_epg/normalizer.py` → `normalizer.py`, `channel_aliases.py` e `media_titles.py`.
+      - Links `plugin://` e a API de `sxtream_epg` não mudaram.
 
 ## Para o /security-review (regras S* do ruff)
 

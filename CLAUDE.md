@@ -38,7 +38,7 @@ cerca de 1 minuto para aparecer. Detalhes em `docs/RELEASE.md`.
 ## Como funciona (detalhe em `docs/ARQUITETURA.md`)
 
 - **Cada clique é um processo novo**: `default.py` → `bootstrap.run(argv)` lê a `Request` (`routing.py`), monta o
-  `AppContainer` (`app/services.py`) e desenha uma lista ou toca. Nada fica na memória entre cliques.
+  `AppContainer` (`app/services.py`) e chama a tela (`screens/`) ou o player (`playback.py`). Nada fica na memória entre cliques.
 - **`service.py` é o único que vive com o Kodi**: responde à rede local e baixa catálogo e guia vencidos, uma parte por
   vez e nunca durante um vídeo. O plugin só avisa, por `events.py`.
 - **As telas leem sempre do SQLite** (`persistence/`). O painel Xtream não tem consulta incremental: a lista vem inteira.
@@ -46,14 +46,16 @@ cerca de 1 minuto para aparecer. Detalhes em `docs/RELEASE.md`.
 - **Um banco por conta** (`open_account_database`): a primeira conta usa `sxtream.db`; as outras, `sxtream-2.db`, `-3`….
   Trocar só a senha ou só o endereço continua sendo a mesma conta.
 - **Perfis**: `main` e `kids` dividem o banco, com favoritos e progresso separados (`profile_id`). No Kids, todo link
-  passa por `bootstrap._kids_can_open`; a sincronização usa só o `main`.
+  passa por `access.kids_can_open`; a sincronização usa só o `main`.
 - **Conteúdo adulto** (`parental.py`): decidido pelo nome, com as **mesmas regras do app** (`AdultText.kt` e
   `ParentalPolicy.kt`); mude nos dois. Lista aberta com PIN termina com `cache=False`, senão o Kodi a reabre sem pedir.
+- **"Configurar" do Kodi**: não passa pelo add-on. Com PIN, `settings_locked` esconde tudo; ajuste novo no `settings.xml`
+  precisa da mesma `<dependency>` (um teste confere).
 - **Ao vivo**: as qualidades de um canal viram um card e as categorias repetidas se unem (`domain/live_channels.py`).
 - **Sincronização**: `app/lan_sync.py` e `app/sync_state.py` espelham `core/sync-lan` e `core/sync-model` do app
   (protocolo v3). Mudou um lado, mude o outro; `tests/test_lan_sync.py` e `KodiInteropTest.kt` usam o mesmo vetor.
 
-`xbmc*` só na borda (`bootstrap`, `ui/`, `service.py`, `events.py`) ou importado dentro da função; o resto é testado
+`xbmc*` só na borda (`bootstrap`, `access`, `screens/`, `playback`, `ui/`, `service.py`, `events.py`) ou importado dentro da função; o resto é testado
 sem o Kodi. Mensagem de erro para a tela passa por `sxtream_core.notifications.sanitize_error_message`: a URL do painel
 leva usuário e senha.
 

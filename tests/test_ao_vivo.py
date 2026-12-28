@@ -7,7 +7,7 @@ from unittest import mock
 from urllib.parse import parse_qsl
 
 import conftest_paths  # noqa: F401
-from sxtream import bootstrap
+from sxtream import playback
 from sxtream.app.services import AppContainer
 from sxtream.app.sync import _parse_streams
 from sxtream.domain.live_channels import (
@@ -20,6 +20,8 @@ from sxtream.domain.live_channels import (
 from sxtream.domain.models import Category, MediaItem
 from sxtream.parental import is_restricted
 from sxtream.routing import Request
+from sxtream.screens import catalog
+from sxtream.ui import cards
 
 
 def canais(*nomes, categoria="1", inicio=1):
@@ -108,7 +110,7 @@ class NavegacaoTest(unittest.TestCase):
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
-        aviso = mock.patch.object(bootstrap, "notify_addon_in_use")
+        aviso = mock.patch.object(catalog, "notify_addon_in_use")
         aviso.start()
         self.addCleanup(aviso.stop)
         self.app = AppContainer(
@@ -126,9 +128,9 @@ class NavegacaoTest(unittest.TestCase):
 
     def listar(self, canais, **opcoes):
         with mock.patch("sxtream.ui.directory.add_folder") as add, mock.patch.object(
-            bootstrap, "_icon", return_value="i.png"
+            cards, "icon_path", return_value="i.png"
         ):
-            bootstrap._render_live_channels(
+            cards.render_live_channels(
                 Request("plugin://x/", 1, {}), self.app, canais, "", **opcoes
             )
         return [
@@ -141,9 +143,9 @@ class NavegacaoTest(unittest.TestCase):
         ]
 
     def test_categoria_unida_mostra_um_card_na_qualidade_do_limite(self):
-        cards = self.listar(self.app.live_channels_in(self.app.live_category("1")))
+        lista = self.listar(self.app.live_channels_in(self.app.live_category("1")))
         self.assertEqual(
-            cards, [("SBT", "2", ["Escolher qualidade", "Adicionar/Remover Favoritos"])]
+            lista, [("SBT", "2", ["Escolher qualidade", "Adicionar/Remover Favoritos"])]
         )
         self.assertEqual(
             [display_name(v) for v in self.app.live_variants("10")],
@@ -178,13 +180,13 @@ class NavegacaoTest(unittest.TestCase):
         gui = mock.MagicMock()
         gui.Dialog.return_value.select.return_value = 0
         with mock.patch.dict("sys.modules", {"xbmcgui": gui}), mock.patch.object(
-            bootstrap, "_play_item"
+            playback, "play_item"
         ) as tocar:
-            bootstrap._choose_quality(Request("plugin://x/", -1, {}), self.app, "2")
+            playback.choose_quality(Request("plugin://x/", -1, {}), self.app, "2")
             self.assertEqual(tocar.call_args.args[3], "1")
             tocar.reset_mock()
             gui.Dialog.return_value.select.return_value = -1
-            bootstrap._choose_quality(Request("plugin://x/", -1, {}), self.app, "2")
+            playback.choose_quality(Request("plugin://x/", -1, {}), self.app, "2")
             tocar.assert_not_called()
 
     def test_categoria_com_marca_no_nome_nao_junta_jogos_diferentes(self):
@@ -198,16 +200,16 @@ class NavegacaoTest(unittest.TestCase):
 
     def test_atalho_antigo_para_categoria_unida(self):
         self.assertEqual(self.app.live_category("2").category_id, "1")
-        with mock.patch.object(bootstrap, "ensure_streams_loaded") as carregar, mock.patch(
+        with mock.patch.object(catalog, "ensure_streams_loaded") as carregar, mock.patch(
             "sxtream.ui.directory.finish_directory"
         ), mock.patch("sxtream.ui.directory.init_directory"), mock.patch(
             "sxtream.ui.directory.add_folder"
-        ) as add, mock.patch.object(bootstrap, "_icon", return_value="i.png"):
-            bootstrap._show_category(Request("plugin://x/", 1, {}), self.app, "live", "2", "")
+        ) as add, mock.patch.object(cards, "icon_path", return_value="i.png"):
+            catalog.show_category(Request("plugin://x/", 1, {}), self.app, "live", "2", "")
             self.assertEqual([c.args[2] for c in carregar.call_args_list], ["1", "2"])
             self.assertEqual([c.args[1] for c in add.call_args_list], ["SBT"])
             carregar.reset_mock()
-            bootstrap._show_category(Request("plugin://x/", 1, {}), self.app, "live", "404", "")
+            catalog.show_category(Request("plugin://x/", 1, {}), self.app, "live", "404", "")
             self.assertEqual([c.args[2] for c in carregar.call_args_list], ["404"])
 
     def test_busca_respeita_o_limite_mesmo_com_resultado_cortado(self):

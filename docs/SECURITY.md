@@ -20,7 +20,7 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
   porque aparece na tela.
 - O **backup** pode sair do aparelho. Ele leva só os favoritos e uma marca do **usuário** (PBKDF2 com sal aleatório por
   arquivo), que impede restaurar em outra conta. Nada derivado da senha ou do endereço entra nele.
-- No **Perfil Kids**, `bootstrap._kids_can_open` confere todo link no banco; item desconhecido é negado. Sair, abrir os
+- No **Perfil Kids**, `access.kids_can_open` confere todo link no banco; item desconhecido é negado. Sair, abrir os
   ajustes e sincronizar pedem o PIN.
 - **"Configurar" do Kodi**: com PIN cadastrado, `settings_locked` esconde todos os ajustes e deixa só o botão de
   desbloquear, que pede o PIN. A trava volta ao fechar a janela e, por garantia, quando o Kodi inicia.

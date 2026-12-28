@@ -11,10 +11,10 @@ from unittest import mock
 from urllib.parse import parse_qsl
 
 import conftest_paths  # noqa: F401
-from sradio import bootstrap as sradio
+from sradio import screens as sradio
 from sradio.routing import Request as RadioRequest
-from sxtream import bootstrap as sxtream
 from sxtream.routing import Request
+from sxtream.screens import catalog as sxtream
 
 VIDEO = "plugin://plugin.video.sxtream/"
 RADIO = "plugin://plugin.audio.sradio/"
@@ -29,8 +29,8 @@ class BuscaTest(unittest.TestCase):
         for alvo in (
             mock.patch.dict("sys.modules", modulos),
             mock.patch("sxtream_core.views.force_infowall"),
-            mock.patch.object(sxtream, "_icon", return_value="i.png"),
-            mock.patch.object(sradio, "_icon", return_value="i.png"),
+            mock.patch.object(sxtream, "icon_path", return_value="i.png"),
+            mock.patch.object(sradio, "icon_path", return_value="i.png"),
         ):
             alvo.start()
             self.addCleanup(alvo.stop)
@@ -44,7 +44,7 @@ class BuscaTest(unittest.TestCase):
         app = mock.MagicMock(preferred_view_mode=54)
         app.search.return_value = []
         app.split_adult.return_value = ([], [])
-        sxtream._show_search(Request(VIDEO, handle, params), app, "vod", "")
+        sxtream.show_search(Request(VIDEO, handle, params), app, "vod", "")
         return app.search
 
     def buscar_radio(self, handle, **params):
@@ -92,7 +92,7 @@ class BuscaTest(unittest.TestCase):
         app = mock.MagicMock(preferred_view_mode=54)
         app.categories.return_value = []
         with mock.patch.object(sxtream, "ensure_categories_loaded"):
-            sxtream._show_section(Request(VIDEO, 7, {}), app, "vod", "")
+            sxtream.show_section(Request(VIDEO, 7, {}), app, "vod", "")
         favoritos = mock.MagicMock()
         favoritos.get_all.return_value = []
         sradio.show_home(RadioRequest(RADIO, 7, {}), mock.MagicMock(total_count=0), favoritos, "")

@@ -3,7 +3,7 @@
 import unittest
 
 import conftest_paths  # noqa: F401
-from sxtream_epg import normalizer
+from sxtream_epg import media_titles, normalizer
 
 
 class TestNormalizer(unittest.TestCase):
@@ -22,7 +22,7 @@ class TestNormalizer(unittest.TestCase):
         self.assertEqual(a, b)
 
     def test_clean_media_title_separa_ano(self):
-        titulo, ano = normalizer.clean_media_title("Matrix (1999)")
+        titulo, ano = media_titles.clean_media_title("Matrix (1999)")
         self.assertIn("MATRIX", titulo.upper())
         self.assertEqual(ano, "1999")
 

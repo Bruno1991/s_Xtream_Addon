@@ -24,8 +24,11 @@ Dependências declaradas nos `addon.xml` (`<requires>`): o vídeo depende de
 `resources/lib/sxtream/`:
 
 ```
-bootstrap.py           ponto de entrada (default.py chama sxtream.bootstrap.run)
-routing.py             Request/URL do plugin:// e despacho por action
+bootstrap.py           ponto de entrada (default.py chama run) e despacho por action
+access.py              o que cada perfil abre: PIN do conteúdo adulto e portão do Kids
+playback.py            abre canal, filme ou episódio no player
+screens/               catalog.py (início, categorias, busca, favoritos) e series.py
+routing.py             Request/URL do plugin://
 navigation_contract.py contrato das ações e parâmetros de navegação
 parental.py            PIN de 4 dígitos, conteúdo adulto e filtro do Perfil Kids
 domain/                regras de catálogo e canais ao vivo (sem Kodi)
@@ -35,7 +38,7 @@ infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdli
 persistence/           database.py, repository.py — SQLite + cache do catálogo
 providers/
   xtream/client.py     player_api.php, montagem de stream/xmltv (puro)
-ui/                    dialogs.py, directory.py (cards), player.py
+ui/                    cards.py (itens), directory.py (lista do Kodi), dialogs.py, player.py
 app/
   services.py          AppContainer (injeção de dependências/configurações)
   sync.py              sincronização de catálogo
@@ -48,7 +51,7 @@ service.py             serviço do Kodi: rede local e atualização do catálogo
 ```
 
 ### Fronteira "fala com o Kodi" × "puro"
-Módulos que importam `xbmc*` só os de borda (`bootstrap`, `ui/*`, partes de
+Módulos que importam `xbmc*` só os de borda (`bootstrap`, `access`, `screens/*`, `playback`, `ui/*`, partes de
 `app/*`, notificações). O núcleo testável — `providers/xtream/client.py`,
 `infrastructure/http.py`, `sxtream_core/notifications.py`,
 `sxtream_epg/normalizer.py` — **não** importa `xbmc*` e é coberto por `tests/`.
