@@ -20,6 +20,8 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - O limite de qualidade e de banda passa a valer; "Automática" vai até Full HD.
 - **PIN de 4 dígitos**. O antigo ainda abre e, em seguida, o add-on pede um novo. Criar e
   trocar é por um botão nos ajustes, onde o PIN não aparece mais.
+- **"Configurar" do Kodi também pede o PIN**: com PIN criado, só aparece o botão de desbloquear.
+- Capas, fundos e sinopses vêm só do servidor; o TMDB foi retirado.
 - Título adulto em busca, favoritos e categorias comuns fica atrás de um item com cadeado.
 - Conteúdo adulto segue a mesma regra do app: Hot Wheels e afins deixam de ser bloqueados.
 - O backup guarda os dois perfis e não entra em outra conta. "Limpar Catálogo" vale para

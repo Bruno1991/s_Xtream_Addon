@@ -7,13 +7,15 @@ import re
 from sxtream_epg import strip_accents
 
 PIN_DIGITS = 4
+# Com "true", a tela de ajustes do Kodi só mostra o botão de desbloquear (settings.xml).
+SETTINGS_LOCK = "settings_locked"
 
 
 # Mesmas regras do app (AdultText.kt). Sem palavras soltas como "hot" ou "sexy": escondiam
 # Hot Wheels e Red Hot Chili Peppers. "Adult Swim" é desenho.
 _ADULT_WORDS = re.compile(
     r"(?<![^\W_])(?:adult(?!\s*swim)(?:[oa]s?|s)?|xxx|porn\w*|erotic\w*|onlyfans|playboy|"
-    r"sexy\s*hot|hentai|brazzers)(?![^\W_])"
+    r"sexy\s*hot|hentai|brazzers|hustler|penthouse)(?![^\W_])"
 )
 _ADULT_AGE = re.compile(r"(?<!\d)(?:\+\s?18|18\s?\+)(?!\d)")
 
@@ -71,6 +73,7 @@ def create_pin(addon: object) -> bool:
         notify_error("Controle Parental", "Os PINs digitados não conferem.")
         return False
     addon.setSetting("parental_pin", pin)
+    addon.setSetting(SETTINGS_LOCK, "true")
     notify_success("Controle Parental", "PIN cadastrado")
     return True
 
@@ -114,6 +117,24 @@ def ensure_pin(addon: object) -> bool:
     return bool(_saved_pin(addon)) or create_pin(addon)
 
 
-def verify_settings_access(addon: object) -> bool:
-    """Os ajustes só pedem PIN quando há um cadastrado."""
-    return not _saved_pin(addon) or verify_parental_pin(addon, reason="Configurações")
+def lock_settings(addon: object) -> None:
+    """Com PIN cadastrado, o "Configurar" do Kodi também não mostra os ajustes."""
+    if _saved_pin(addon) and addon.getSetting(SETTINGS_LOCK) != "true":
+        addon.setSetting(SETTINGS_LOCK, "true")
+
+
+def open_settings(addon: object) -> None:
+    """Abre os ajustes; com PIN cadastrado, só depois dele, e volta a travar ao fechar."""
+    import xbmcaddon
+
+    if not _saved_pin(addon):
+        addon.openSettings()
+        return
+    if not verify_parental_pin(addon, reason="Configurações"):
+        return
+    addon.setSetting(SETTINGS_LOCK, "false")
+    try:
+        addon.openSettings()  # só volta quando a janela fecha
+    finally:
+        # Outra instância: esta ainda tem os valores de antes da janela.
+        lock_settings(xbmcaddon.Addon())

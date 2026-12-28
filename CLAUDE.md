@@ -7,7 +7,7 @@ Respostas, docs e commits em **português do Brasil**.
 ## O que é
 
 Add-ons do **Kodi** (19 Matrix a 21 Omega, inclusive Fire Stick e TV Box) da marca **sXtream**: cliente IPTV
-**Xtream Codes** com guia (EPG), TMDB, controle parental e sincronização na rede local. **Python só com stdlib** (sem
+**Xtream Codes** com guia (EPG), controle parental e sincronização na rede local. **Python só com stdlib** (sem
 pip) e XML do Kodi. É o espelho do app `../s_Xtream_App`: mudança de funcionalidade aqui pede tarefa lá, e vice-versa
 (matriz em `docs/PARIDADE.md`). Repositório público `Bruno1991/s_Xtream_Addon`.
 

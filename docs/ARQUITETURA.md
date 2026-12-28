@@ -35,7 +35,6 @@ infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdli
 persistence/           database.py, repository.py — SQLite + cache do catálogo
 providers/
   xtream/client.py     player_api.php, montagem de stream/xmltv (puro)
-  tmdb/client.py       metadados TMDB
 ui/                    dialogs.py, directory.py (cards), player.py
 app/
   services.py          AppContainer (injeção de dependências/configurações)

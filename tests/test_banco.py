@@ -32,11 +32,17 @@ class BancoTest(unittest.TestCase):
         with self.banco.connect() as conexao:
             conexao.execute("PRAGMA user_version = 0")
             conexao.execute("DROP TABLE catalog_sync_state")
+            conexao.execute("CREATE TABLE tmdb_season_cache (series_name TEXT)")  # até a 1.2.1
+            conexao.execute("UPDATE schema_version SET version = 9")
         Database(self.caminho).initialize()
         with self.banco.connect() as conexao:
             conexao.execute("SELECT * FROM catalog_sync_state")
             versao = conexao.execute("PRAGMA user_version").fetchone()[0]
+            sobrou = conexao.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'tmdb_season_cache'"
+            ).fetchone()
         self.assertEqual(versao, CURRENT_SCHEMA_VERSION)
+        self.assertIsNone(sobrou)
 
 
 if __name__ == "__main__":

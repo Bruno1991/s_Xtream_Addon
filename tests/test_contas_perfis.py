@@ -7,8 +7,9 @@ import tempfile
 import unittest
 from unittest import mock
 from urllib.parse import parse_qsl
+from xml.etree import ElementTree
 
-import conftest_paths  # noqa: F401
+import conftest_paths
 from sxtream import bootstrap, parental, ui
 from sxtream.app.backup import apply_import_payload, backup_filename, build_export_payload
 from sxtream.app.services import AppContainer
@@ -368,18 +369,60 @@ class PinTest(unittest.TestCase):
         addon = mock.Mock()
         addon.getSetting.return_value = "abc123"
         with mock.patch.dict(sys.modules, {"xbmcgui": gui, "xbmc": mock.MagicMock()}):
-            self.assertFalse(parental.verify_settings_access(addon))
+            self.assertFalse(parental.verify_parental_pin(addon))
             addon.setSetting.assert_not_called()
             gui.Dialog.return_value.input.return_value = "abc123"
             gui.Dialog.return_value.numeric.return_value = "4321"
             self.assertTrue(parental.verify_parental_pin(addon))
-        addon.setSetting.assert_called_once_with("parental_pin", "4321")
+        self.assertIn(mock.call("parental_pin", "4321"), addon.setSetting.mock_calls)
 
     def test_trocar(self):
         trocar = parental.change_pin
         self.assertEqual(self.executar(trocar, "1234", "1234", "4321", "4321")[1], "4321")
         self.assertEqual(self.executar(trocar, "1234", "9999")[1], "1234")
         self.assertEqual(self.executar(trocar, "", "4321", "4321")[1], "4321")
+
+
+class AjustesTravadosTest(unittest.TestCase):
+    """O "Configurar" do Kodi abre a janela dele direto; quem esconde é o settings.xml."""
+
+    def test_com_pin_so_aparece_o_botao_de_desbloquear(self):
+        caminho = os.path.join(
+            conftest_paths.ROOT, "addons/plugin.video.sxtream/resources/settings.xml"
+        )
+        ajustes = ElementTree.parse(caminho).getroot().iter("setting")
+        visivel_quando = {}
+        for ajuste in ajustes:
+            if ajuste.findtext("level") == "4":  # interno: nunca aparece
+                self.assertEqual(ajuste.findtext("visible"), "false")
+                continue
+            condicao = ajuste.find("dependencies/dependency")
+            self.assertIsNotNone(condicao, ajuste.get("id"))
+            self.assertEqual(condicao.attrib["type"], "visible")
+            self.assertEqual(condicao.attrib["setting"], parental.SETTINGS_LOCK)
+            visivel_quando[ajuste.get("id")] = condicao.text
+        self.assertEqual(visivel_quando.pop("unlock_settings"), "true")
+        self.assertEqual(set(visivel_quando.values()), {"false"})
+
+    def test_abre_so_com_o_pin_e_trava_ao_fechar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            kodi = Kodi(pasta)
+            durante = []
+            kodi.abrir_ajustes.side_effect = lambda: durante.append(
+                kodi.ajustes.get(parental.SETTINGS_LOCK)
+            )
+            kodi.abrir(action="settings")  # sem PIN não há o que travar
+            self.assertEqual(durante, [None])
+            kodi.digitar = ["1234", "1234"]
+            kodi.abrir(action="change_pin")
+            self.assertEqual(kodi.ajustes[parental.SETTINGS_LOCK], "true")
+            kodi.digitar = ["9999"]
+            kodi.abrir(action="settings")
+            self.assertEqual(durante, [None])
+            kodi.digitar = ["1234"]
+            kodi.abrir(action="settings")
+            self.assertEqual(durante, [None, "false"])
+            self.assertEqual(kodi.ajustes[parental.SETTINGS_LOCK], "true")
 
 
 class RegraDeConteudoTest(unittest.TestCase):
@@ -392,6 +435,8 @@ class RegraDeConteudoTest(unittest.TestCase):
             "Erótico",
             "Pornô",
             "Sexy Hot",
+            "Hustler TV",
+            "Penthouse HD",
         ):
             self.assertTrue(parental.is_restricted(nome), nome)
         for nome in ("Hot Wheels City", "Red Hot Chili Peppers", "Vênus", "Adult Swim"):

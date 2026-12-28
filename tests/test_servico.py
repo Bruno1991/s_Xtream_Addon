@@ -22,6 +22,7 @@ class ServicoTest(unittest.TestCase):
     def setUp(self):
         self.atualizar_secao = mock.Mock()
         self.atualizar_guia = mock.Mock()
+        self.salvos = {}
 
     def secoes(self):
         return [chamada.args[1] for chamada in self.atualizar_secao.call_args_list]
@@ -43,7 +44,10 @@ class ServicoTest(unittest.TestCase):
         relogio = [0.0]
         xbmc = mock.MagicMock(Monitor=Monitor)
         xbmc.Player.return_value.isPlayingVideo.return_value = tocando
-        with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(sys.modules, {"xbmc": xbmc}):
+        modulos = {"xbmc": xbmc, "xbmcaddon": mock.MagicMock()}
+        self.addon = modulos["xbmcaddon"].Addon.return_value
+        self.addon.getSetting.side_effect = self.salvos.get
+        with tempfile.TemporaryDirectory() as pasta, mock.patch.dict(sys.modules, modulos):
             sys.modules.pop("sxtream.service", None)
             servico = importlib.import_module("sxtream.service")
             self.addCleanup(sys.modules.pop, "sxtream.service", None)
@@ -67,6 +71,13 @@ class ServicoTest(unittest.TestCase):
         servidor.return_value.stop.assert_called_once()
         _, sincronizar = self.rodar(["nada"] * 15 + ["mudar"] + ["nada"] * 5)
         self.assertEqual(sincronizar.call_count, 2)
+
+    def test_ao_iniciar_trava_os_ajustes_de_quem_tem_pin(self):
+        self.rodar(["nada"])
+        self.addon.setSetting.assert_not_called()
+        self.salvos["parental_pin"] = "1234"
+        self.rodar(["nada"])
+        self.addon.setSetting.assert_called_once_with("settings_locked", "true")
 
     def test_nao_sincroniza_durante_video_nem_desligado(self):
         self.assertEqual(self.rodar(["nada"] * 20, tocando=True)[1].call_count, 0)

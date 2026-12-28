@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from sxtream.app.lan_sync import Account
     from sxtream.domain.live_channels import LiveCategory
     from sxtream.domain.models import MediaItem
-    from sxtream.providers.tmdb.client import TmdbClient
 
 _ACTIVE_SERVER_KEY = "active_server"
 _ACTIVE_SERVER_TTL_S = 1800
@@ -37,7 +36,6 @@ class AppContainer:
         self._xtream_client: XtreamClient | None = None
         self._database: Database | None = None
         self._catalog_repo: CatalogRepository | None = None
-        self._tmdb_client: TmdbClient | None = None
         self._epg_service: EpgService | None = None
 
     @property
@@ -149,15 +147,6 @@ class AppContainer:
             return int(mode_str)
         except Exception:
             return 54
-
-    @property
-    def tmdb(self) -> TmdbClient:
-        from sxtream.providers.tmdb.client import TmdbClient
-
-        if self._tmdb_client is None:
-            lang = self.settings.get("tmdb_language", "pt-BR")
-            self._tmdb_client = TmdbClient(language=lang)
-        return self._tmdb_client
 
     @property
     def epg(self) -> EpgService:
@@ -378,36 +367,3 @@ class AppContainer:
                     self.catalog.toggle_favorite("live", favorite_id)
                 return False
         return self.catalog.toggle_favorite(section, item_id)
-
-    def get_season_episodes_metadata(
-        self,
-        series_name: str,
-        season_num: int | str,
-        tmdb_id: str | int | None = None,
-    ) -> dict[int, dict[str, object]]:
-        """Busca metadados enriquecidos e frames 16:9 dos episódios com cache SQLite."""
-        try:
-            season_int = int(season_num)
-        except (ValueError, TypeError):
-            season_int = 1
-
-        cached = self.catalog.get_tmdb_season_cache(series_name, season_int)
-        if cached:
-            return cached
-
-        episodes_meta: dict[int, dict[str, object]] = {}
-        try:
-            target_id = tmdb_id
-            if not target_id:
-                show = self.tmdb.search_tv(series_name)
-                if show:
-                    target_id = show.get("id")
-
-            if target_id:
-                episodes_meta = self.tmdb.get_season_episodes(target_id, season_int)
-                if episodes_meta:
-                    self.catalog.set_tmdb_season_cache(series_name, season_int, episodes_meta)
-        except Exception:
-            episodes_meta = {}
-
-        return episodes_meta

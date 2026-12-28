@@ -9,7 +9,6 @@ _DEFAULTS = {
     "xtream_backup_servers": "",
     "xtream_username": "",
     "xtream_password": "",
-    "tmdb_language": "",
     "epg_enabled": "true",
     "epg_ttl_hours": "6",
     "cache_ttl_hours": "12",

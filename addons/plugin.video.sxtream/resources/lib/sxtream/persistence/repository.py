@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 import sqlite3
 import time
@@ -121,69 +120,6 @@ class CatalogRepository:
         ]
         with self.db.connect() as connection:
             connection.executemany(sql, data)
-
-    def enrich_media_item(
-        self,
-        media_type: str,
-        item_id: str,
-        plot: str | None = None,
-        fanart: str | None = None,
-    ) -> None:
-        """Atualiza metadados adicionais obtidos do TMDB para um item."""
-        updates: list[str] = []
-        params: list[object] = []
-        if plot:
-            updates.append("plot = ?")
-            params.append(plot)
-        if fanart:
-            updates.append("fanart = ?")
-            params.append(fanart)
-
-        if not updates:
-            return
-
-        updates.append("updated_at = CURRENT_TIMESTAMP")
-        sql = f"UPDATE media_items SET {', '.join(updates)} WHERE media_type = ? AND item_id = ?"
-        params.extend([media_type, item_id])
-
-        with self.db.connect() as connection:
-            connection.execute(sql, params)
-
-    def enrich_item(
-        self,
-        tmdb_client: object,
-        media_type: str,
-        item_id: str,
-        title: str,
-    ) -> bool:
-        """Busca metadados estendidos no TMDB para um item específico e salva no SQLite."""
-        search_title = title.strip()
-        if not search_title:
-            return False
-        if media_type == "vod" and hasattr(tmdb_client, "search_movie"):
-            data = tmdb_client.search_movie(search_title)
-        elif media_type == "series" and hasattr(tmdb_client, "search_tv"):
-            data = tmdb_client.search_tv(search_title)
-        else:
-            return False
-
-        if not data or not isinstance(data, dict):
-            return False
-
-        plot = data.get("overview")
-        backdrop_path = data.get("backdrop_path")
-        poster_path = data.get("poster_path")
-
-        from sxtream.providers.tmdb.client import TmdbClient
-
-        fanart = TmdbClient.format_fanart_url(backdrop_path, poster_path)
-        self.enrich_media_item(
-            media_type,
-            item_id,
-            plot=plot,
-            fanart=fanart or None,
-        )
-        return True
 
     def get_categories(self, media_type: str) -> list[Category]:
         """Recupera todas as categorias ordenadas pelo nome."""
@@ -605,53 +541,6 @@ class CatalogRepository:
         """
         with self.db.connect() as connection:
             connection.execute(sql, (key, str(value)))
-
-    def get_tmdb_season_cache(
-        self,
-        series_name: str,
-        season_num: int | str,
-        ttl_hours: int = 168,
-    ) -> dict[int, dict[str, object]] | None:
-        """Recupera metadados enriquecidos de episódios do cache local SQLite se válido."""
-        sql = """
-        SELECT payload_json, updated_at,
-               (julianday('now') - julianday(updated_at)) * 24 as diff_hours
-        FROM tmdb_season_cache
-        WHERE series_name = ? AND season_num = ?
-        """
-        with self.db.connect() as connection:
-            row = connection.execute(sql, (str(series_name).strip(), int(season_num))).fetchone()
-            if row and row["diff_hours"] is not None and row["diff_hours"] <= ttl_hours:
-                try:
-                    data = json.loads(row["payload_json"])
-                    return {int(k): v for k, v in data.items()}
-                except Exception:
-                    return None
-            return None
-
-    def set_tmdb_season_cache(
-        self,
-        series_name: str,
-        season_num: int | str,
-        episodes_map: dict[int, dict[str, object]],
-    ) -> None:
-        """Salva metadados enriquecidos de episódios de uma temporada no cache local SQLite."""
-        sql = """
-        INSERT INTO tmdb_season_cache (series_name, season_num, payload_json, updated_at)
-        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT (series_name, season_num) DO UPDATE SET
-            payload_json = excluded.payload_json,
-            updated_at = CURRENT_TIMESTAMP
-        """
-        with self.db.connect() as connection:
-            connection.execute(
-                sql,
-                (
-                    str(series_name).strip(),
-                    int(season_num),
-                    json.dumps(episodes_map, ensure_ascii=False),
-                ),
-            )
 
     def optimize(self) -> None:
         """Executa otimização de estatísticas e query planner no SQLite."""

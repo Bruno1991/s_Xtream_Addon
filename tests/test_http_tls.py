@@ -9,7 +9,7 @@ from sxtream.infrastructure.http import HttpClient
 
 class TestHttpTls(unittest.TestCase):
     def test_default_e_estrito_sem_opener_tolerante(self):
-        # Padrão (ex.: TMDB): NUNCA cai para TLS sem verificação.
+        # Padrão (ex.: Claro TV+): NUNCA cai para TLS sem verificação.
         client = HttpClient()
         self.assertFalse(client.allow_insecure_fallback)
         self.assertIsNone(client._tolerant_opener)

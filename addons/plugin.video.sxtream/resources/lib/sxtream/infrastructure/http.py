@@ -41,7 +41,7 @@ class HttpClient:
         self.timeout = timeout
         self.user_agent = user_agent
         self.max_response_bytes = max_response_bytes
-        # Por padrão o cliente SEMPRE verifica o certificado (protege TMDB e hosts
+        # Por padrão o cliente SEMPRE verifica o certificado (protege hosts
         # com cert válido contra MITM). O fallback tolerante só é criado quando
         # explicitamente permitido — usado apenas pelo cliente do painel Xtream,
         # que costuma ter certificado autoassinado.

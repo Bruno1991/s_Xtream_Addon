@@ -22,19 +22,22 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
   arquivo), que impede restaurar em outra conta. Nada derivado da senha ou do endereço entra nele.
 - No **Perfil Kids**, `bootstrap._kids_can_open` confere todo link no banco; item desconhecido é negado. Sair, abrir os
   ajustes e sincronizar pedem o PIN.
-- **Limite conhecido**: o PIN é uma barreira para crianças, não um cofre. Ele fica nos ajustes do Kodi em texto, e o
-  "Configurar" do próprio Kodi abre os ajustes do add-on sem pedi-lo.
+- **"Configurar" do Kodi**: com PIN cadastrado, `settings_locked` esconde todos os ajustes e deixa só o botão de
+  desbloquear, que pede o PIN. A trava volta ao fechar a janela e, por garantia, quando o Kodi inicia.
+- **Limite conhecido**: o PIN é uma barreira para crianças, não um cofre. Ele fica em texto no arquivo de ajustes, e o
+  botão "Padrão" do Kodi ainda limpa os ajustes escondidos da aba aberta, inclusive a conta, sem mostrar nada nem
+  sair do Kids. Desinstalar o add-on só se impede com a senha mestra do Kodi.
 
 ## TLS
 
 - Todo cliente HTTP **verifica o certificado por padrão**
-  (`ssl.create_default_context`), protegendo TMDB, Claro TV+ e qualquer host de
+  (`ssl.create_default_context`), protegendo Claro TV+ e qualquer host de
   certificado válido contra man-in-the-middle.
 - O **fallback tolerante** (`CERT_NONE`) é **escopado**: só está disponível para o
   cliente do **painel Xtream do usuário** (`HttpClient(allow_insecure_fallback=True)`,
   usado só pelo `XtreamClient`) e para o **XMLTV** (que vem do mesmo painel). O
-  cliente do **TMDB** e o provedor **Claro TV+** ficam **sempre estritos** — um
-  MITM não consegue forçá-los a desligar a verificação.
+  provedor **Claro TV+** fica **sempre estrito** — um MITM não consegue forçá-lo
+  a desligar a verificação.
 - O fallback só dispara em **falha de verificação de certificado**
   (`ssl.SSLCertVerificationError`), não em erros de handshake/protocolo, para não
   alargar a janela de exposição. Regressão coberta por `tests/test_http_tls.py`.

@@ -71,18 +71,6 @@ msgctxt "#30017"
 msgid "Outros endereços do mesmo provedor, separados por vírgula. Usados sozinhos quando o principal falha"
 msgstr "Outros endereços do mesmo provedor, separados por vírgula. Usados sozinhos quando o principal falha"
 
-msgctxt "#30020"
-msgid "Metadados"
-msgstr "Metadados"
-
-msgctxt "#30021"
-msgid "Configurações do TMDB"
-msgstr "Configurações do TMDB"
-
-msgctxt "#30023"
-msgid "Idioma dos Metadados"
-msgstr "Idioma dos Metadados"
-
 msgctxt "#30030"
 msgid "Avançado"
 msgstr "Avançado"
@@ -138,6 +126,14 @@ msgstr "Criar ou Trocar PIN"
 msgctxt "#30045"
 msgid "Perfil ativo"
 msgstr "Perfil ativo"
+
+msgctxt "#30046"
+msgid "Desbloquear com o PIN"
+msgstr "Desbloquear com o PIN"
+
+msgctxt "#30047"
+msgid "Os ajustes estão protegidos pelo PIN do controle parental"
+msgstr "Os ajustes estão protegidos pelo PIN do controle parental"
 
 msgctxt "#30050"
 msgid "EPG (Guia de Programação)"

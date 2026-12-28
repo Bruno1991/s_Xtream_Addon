@@ -19,8 +19,8 @@ from sxtream.parental import (
     change_pin,
     ensure_pin,
     is_restricted,
+    open_settings,
     verify_parental_pin,
-    verify_settings_access,
 )
 from sxtream.routing import Request
 from sxtream.ui.dialogs import show_sync_dialog
@@ -47,17 +47,6 @@ def _item_icon(section: str, icon_str: str) -> str:
     return _icon("sxtream" if section in section_map else "common", filename)
 
 
-def _normalize_tmdb_still_url(url: str) -> str:
-    """Converte URLs cortadas de pôster vertical do TMDB em frames 16:9 autênticos."""
-    if not url:
-        return ""
-    if "image.tmdb.org/t/p/w600_and_h900" in url:
-        return url.replace("w600_and_h900_bestv2", "w500").replace("w600_and_h900", "w500")
-    if "image.tmdb.org/t/p/w185" in url or "image.tmdb.org/t/p/w300" in url:
-        return url.replace("/w185/", "/w500/").replace("/w300/", "/w500/")
-    return url
-
-
 def _series_artwork(info: dict[str, object], fanart: str) -> tuple[str, str, str]:
     """Capa, backdrop 16:9 e fanart de fundo de uma série a partir do get_series_info do Xtream."""
     cover = str(info.get("cover") or "")
@@ -73,12 +62,8 @@ def _is_remote_or_absolute(path: str) -> bool:
 def _episode_thumbnail(
     episode: dict[str, object],
     series_backdrop: str = "",
-    tmdb_ep_meta: dict[str, object] | None = None,
 ) -> str:
-    """Prioriza um frame real 16:9 do episódio (TMDB / Xtream) e nunca a capa vertical."""
-    if tmdb_ep_meta and tmdb_ep_meta.get("still_url"):
-        return str(tmdb_ep_meta["still_url"])
-
+    """Imagem do episódio enviada pelo painel ou, sem ela, o fundo da série."""
     raw_info = episode.get("info")
     info = raw_info if isinstance(raw_info, dict) else {}
 
@@ -93,8 +78,7 @@ def _episode_thumbnail(
     ).strip()
 
     if raw_thumb:
-        normalized = _normalize_tmdb_still_url(raw_thumb)
-        return _item_icon("series", normalized)
+        return _item_icon("series", raw_thumb)
 
     if series_backdrop and _is_remote_or_absolute(series_backdrop):
         return series_backdrop
@@ -200,16 +184,7 @@ def _render_media_items(
     for item in items:
         icon_url = _item_icon(section, item.icon)
         fav_action = request.url(action="toggle_fav", section=section, stream_id=item.item_id)
-        enrich_action = request.url(
-            action="enrich",
-            section=section,
-            stream_id=item.item_id,
-            title=item.name,
-        )
-        context_menu = [
-            ("Adicionar/Remover Favoritos", f"RunPlugin({fav_action})"),
-            ("Atualizar Metadados (TMDB)", f"RunPlugin({enrich_action})"),
-        ]
+        context_menu = [("Adicionar/Remover Favoritos", f"RunPlugin({fav_action})")]
 
         if section == "series":
             url = request.url(
@@ -537,14 +512,6 @@ def _show_series_episodes(
         series_plot = str(info.get("plot", ""))
         episodes = episodes_by_season.get(str(season_num), [])
 
-        tmdb_id = info.get("tmdb_id")
-        clean_series_name = str(info.get("name") or series_title)
-        tmdb_episodes = app.get_season_episodes_metadata(
-            clean_series_name,
-            season_num,
-            tmdb_id=tmdb_id,
-        )
-
         for ep in episodes:
             if not isinstance(ep, dict):
                 continue
@@ -555,23 +522,10 @@ def _show_series_episodes(
             except (ValueError, TypeError):
                 ep_int = 1
 
-            tmdb_meta = tmdb_episodes.get(ep_int)
-            ep_title = str(
-                (tmdb_meta.get("name") if tmdb_meta else "")
-                or ep.get("title")
-                or f"Episódio {ep_num}"
-            ).strip()
+            ep_title = str(ep.get("title") or f"Episódio {ep_num}").strip()
             ep_ext = str(ep.get("container_extension", "mp4"))
-            ep_plot = str(
-                (tmdb_meta.get("overview") if tmdb_meta else "")
-                or ep.get("info", {}).get("plot")
-                or series_plot
-            )
-            ep_thumb = _episode_thumbnail(
-                ep,
-                series_backdrop=series_backdrop,
-                tmdb_ep_meta=tmdb_meta,
-            )
+            ep_plot = str(ep.get("info", {}).get("plot") or series_plot)
+            ep_thumb = _episode_thumbnail(ep, series_backdrop=series_backdrop)
             label = f"T{str(season_num).zfill(2)}E{ep_num.zfill(2)} - {ep_title}"
 
             url = request.url(
@@ -897,8 +851,7 @@ def run(argv: list[str]) -> None:
 
     if request.action in {"settings", "open_settings"}:
         _close_directory(request.handle)
-        if verify_settings_access(addon):
-            addon.openSettings()
+        open_settings(addon)
         return
 
     if request.action == "switch_profile":
@@ -943,21 +896,6 @@ def run(argv: list[str]) -> None:
                 "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
             )
             xbmc.executebuiltin("Container.Refresh")
-            return
-
-    if request.action == "enrich":
-        section = request.params.get("section", "")
-        stream_id = request.params.get("stream_id", "")
-        title = request.params.get("title", "")
-        if section in {"vod", "series"} and stream_id and title:
-            import xbmc
-            from sxtream_core.notifications import notify_error, notify_success
-
-            if app.catalog.enrich_item(app.tmdb, section, stream_id, title):
-                notify_success("TMDB", "Metadados atualizados")
-                xbmc.executebuiltin("Container.Refresh")
-            else:
-                notify_error("TMDB", "Nenhum metadado encontrado")
             return
 
     _show_home(request, app, fanart)

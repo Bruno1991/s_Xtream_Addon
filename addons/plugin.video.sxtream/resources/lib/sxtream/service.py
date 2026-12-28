@@ -9,12 +9,14 @@ from __future__ import annotations
 import time
 
 import xbmc
+import xbmcaddon
 
 from sxtream.app.lan_sync import LanSyncServer
 from sxtream.app.services import AppContainer
 from sxtream.app.settings import load_settings
 from sxtream.app.sync import sync_section_catalog
 from sxtream.events import ADDON_ID, ADDON_IN_USE, DATA_CHANGED
+from sxtream.parental import lock_settings
 
 FIRST_SYNC_DELAY_S = 10
 CHANGE_SYNC_DELAY_S = 3
@@ -102,6 +104,8 @@ class _Updater:
 def run() -> None:
     monitor = _Monitor()
     player = xbmc.Player()
+    # Quem já tinha PIN, ou o Kodi fechado com os ajustes abertos.
+    lock_settings(xbmcaddon.Addon(ADDON_ID))
     app = AppContainer(load_settings())
     server = _start_server(app)
     updater = _Updater()

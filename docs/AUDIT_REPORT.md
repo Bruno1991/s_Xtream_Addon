@@ -11,7 +11,7 @@ anteriores a ela.
 |---|---|---|---|---|
 | Crítica | 1 | 1 | 0 | 0 |
 | Alta | 3 | 3 | 0 | 0 |
-| Média | 11 | 9 | 2 | 0 |
+| Média | 11 | 10 | 1 | 0 |
 | Baixa | 8 | 2 | 0 | 6 |
 
 Verificações depois das correções: 106 testes em Python 3.12 e 3.8 (o do Kodi 19), `ruff` limpo e
@@ -39,11 +39,10 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 
 ## Corrigidos em parte
 
-### [A-11] PIN — Média
+### [A-11] PIN — Média (corrigido)
 - [x] Os números não aparecem mais ao digitar; senha com mais de 6 dígitos passa a conferir.
 - [x] Busca, favoritos e categorias comuns escondem títulos adultos atrás de um item com cadeado (`ba2ff2f`, `eb7c544`).
-- [ ] "Configurar", no menu do próprio Kodi, abre os ajustes sem PIN. O Kodi não deixa o add-on
-  interceptar; a saída seria guardar o PIN fora dos ajustes.
+- [x] "Configurar", no menu do próprio Kodi, só mostra o botão de desbloquear com o PIN.
 
 ### [A-12] Fechar o Kodi durante um download — Média
 - [x] Nenhum download fica preso ao plugin; o serviço baixa uma parte por vez.
@@ -62,8 +61,6 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 
 ## Observações
 
-- A regra de conteúdo adulto passou a ser a do app, mais curta que a da 1.2.1. Nomes como "Hustler" e "Penthouse", fora
-  de categoria adulta, não pedem mais PIN. Decisão do dono: incluir essas marcas no app e no add-on.
-- A chave TMDB está no código (`providers/tmdb/client.py`) e o repositório é público. É de leitura,
-  mas pode ser bloqueada por abuso de terceiros. Decisão do dono: criar outra ou pedir nas configurações.
+- O TMDB saiu do add-on: capas, fundos e sinopses vêm só do servidor. A chave continua no histórico do git e nos ZIPs
+  até a 1.2.1; para invalidá-la, é preciso apagá-la na conta do TMDB.
 - Dependências: nenhuma externa (só a stdlib).

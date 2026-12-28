@@ -20,7 +20,6 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Continuar de onde parou | ✅ | ✅ | |
 | Perfis e perfil infantil | 🟡 | ✅ | add-on: Principal e Kids; app: até 6 perfis |
 | EPG agora/próximo | ✅ | 🟡 | app só usa o EPG curto do painel; sem XMLTV nem Claro TV+ |
-| Metadados TMDB | ✅ | ⬜ | |
 | PIN para conteúdo adulto | ✅ | ✅ | add-on: 4 dígitos; app: 4 a 6. Mesma regra de nomes |
 | Escolher categorias a bloquear | ⬜ | 🟡 | app tem a regra, falta a tela; add-on bloqueia só por palavra-chave |
 | Limite de qualidade/banda ao vivo | ✅ | ⬜ | no add-on, "Automática" vai até Full HD |

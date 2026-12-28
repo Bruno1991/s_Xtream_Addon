@@ -7,7 +7,7 @@ from hashlib import sha256
 from itertools import count
 from pathlib import Path
 
-CURRENT_SCHEMA_VERSION = 9
+CURRENT_SCHEMA_VERSION = 10
 
 # Dados de cada perfil (principal e Kids).
 _PROFILE_TABLES = {
@@ -101,14 +101,6 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 );
 
 INSERT OR IGNORE INTO user_preferences (key, value) VALUES ('view_mode', '54');
-
-CREATE TABLE IF NOT EXISTS tmdb_season_cache (
-    series_name TEXT NOT NULL,
-    season_num INTEGER NOT NULL,
-    payload_json TEXT NOT NULL DEFAULT '{}',
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (series_name, season_num)
-);
 """
 
 SCHEMA += ";".join(_PROFILE_TABLES.values()) + ";"
@@ -424,6 +416,10 @@ class Database:
         if version < 9:
             _split_by_profile(connection)
 
+        if version < 10:
+            connection.execute("DROP TABLE IF EXISTS tmdb_season_cache")
+            connection.execute("UPDATE schema_version SET version = ?", (10,))
+
         _ensure_covering_indexes(connection)
 
 
@@ -500,7 +496,7 @@ def clear_catalogs(folder: str | Path) -> None:
         database = Database(path)
         database.initialize()
         with database.connect() as connection:
-            for table in ("categories", "media_items", "catalog_sync_state", "tmdb_season_cache"):
+            for table in ("categories", "media_items", "catalog_sync_state"):
                 connection.execute(f"DELETE FROM {table}")
             connection.commit()
             with suppress(sqlite3.Error):  # em uso: o espaço é devolvido na próxima limpeza
