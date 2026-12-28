@@ -16,7 +16,7 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Ao Vivo, Filmes e Séries por categoria | ✅ | ✅ | |
 | Categorias ao vivo unificadas por qualidade | ✅ | ✅ | add-on também junta as qualidades de cada canal em um card |
 | Busca | ✅ | ✅ | add-on busca por seção; app busca em tudo |
-| Favoritos | ✅ | ✅ | nos dois, por perfil; no add-on, também por conta (o app ainda mistura) |
+| Favoritos | ✅ | ✅ | nos dois, por conta e por perfil |
 | Continuar de onde parou | ✅ | ✅ | |
 | Perfis e perfil infantil | 🟡 | ✅ | add-on: Principal e Kids; app: até 6 perfis |
 | EPG agora/próximo | ✅ | 🟡 | app só usa o EPG curto do painel; sem XMLTV nem Claro TV+ |
