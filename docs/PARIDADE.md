@@ -16,12 +16,12 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Ao Vivo, Filmes e Séries por categoria | ✅ | ✅ | |
 | Categorias ao vivo unificadas por qualidade | ✅ | ✅ | add-on também junta as qualidades de cada canal em um card |
 | Busca | ✅ | ✅ | add-on busca por seção; app busca em tudo |
-| Favoritos | ✅ | ✅ | no app, por perfil |
+| Favoritos | ✅ | ✅ | nos dois, por perfil; no add-on, também por conta (o app ainda mistura) |
 | Continuar de onde parou | ✅ | ✅ | |
-| Perfis e perfil infantil | ⬜ | ✅ | |
+| Perfis e perfil infantil | 🟡 | ✅ | add-on: Principal e Kids; app: até 6 perfis |
 | EPG agora/próximo | ✅ | 🟡 | app só usa o EPG curto do painel; sem XMLTV nem Claro TV+ |
 | Metadados TMDB | ✅ | ⬜ | |
-| PIN para conteúdo adulto | ✅ | ✅ | |
+| PIN para conteúdo adulto | ✅ | ✅ | add-on: 4 dígitos; app: 4 a 6. Mesma regra de nomes |
 | Escolher categorias a bloquear | ⬜ | 🟡 | app tem a regra, falta a tela; add-on bloqueia só por palavra-chave |
 | Limite de qualidade/banda ao vivo | ✅ | ⬜ | no add-on, "Automática" vai até Full HD |
 | Catálogo salvo no aparelho | ✅ | ✅ | |
@@ -42,7 +42,7 @@ conta se enxergam. No add-on: `app/lan_sync.py`, `app/sync_state.py` e
 | Favoritos (ao vivo, filmes, séries) | nos dois sentidos |
 | Progresso de filmes e episódios | nos dois sentidos; vale o mais recente |
 | Remoção de favorito | nos dois sentidos; vale o mais recente |
-| Perfis | o add-on não tem perfis: troca só com o **perfil principal** do app |
+| Perfis | só o **perfil principal** é sincronizado; o Kids do add-on fica no aparelho |
 
 Limites:
 - o app só responde com a tela aberta; o Kodi, enquanto estiver ligado;

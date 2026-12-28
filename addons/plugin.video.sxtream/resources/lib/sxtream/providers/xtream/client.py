@@ -39,8 +39,8 @@ class XtreamClient:
         active_server: str = "",
         on_server_change: Callable[[str], None] | None = None,
     ) -> None:
-        primary = self._normalize_host(host)
-        backups = map(self._normalize_host, re.split(r"[,;\s]+", backup_servers))
+        primary = self.normalize_host(host)
+        backups = map(self.normalize_host, re.split(r"[,;\s]+", backup_servers))
         self.servers = tuple(dict.fromkeys(s for s in (primary, *backups) if s)) if primary else ()
         # Endereço em uso: o último que respondeu, se ainda estiver na lista.
         self.host = active_server if active_server in self.servers else primary
@@ -53,7 +53,7 @@ class XtreamClient:
         self.http = http or HttpClient(allow_insecure_fallback=True)
 
     @staticmethod
-    def _normalize_host(host: str) -> str:
+    def normalize_host(host: str) -> str:
         """Normaliza e valida o host informado pelo usuário."""
         value = host.strip().rstrip("/")
         if not value:

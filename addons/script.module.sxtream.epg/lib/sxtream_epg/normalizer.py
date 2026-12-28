@@ -94,8 +94,8 @@ _BRANDED_NAMES = {
 
 
 def strip_accents(text: str) -> str:
-    if not text:
-        return ""
+    if text.isascii():
+        return text
     trans = text.translate(_SUPERSCRIPTS)
     normalized = unicodedata.normalize("NFKD", trans)
     return "".join(char for char in normalized if not unicodedata.combining(char))

@@ -21,7 +21,9 @@ class Request:
         base_url = argv[0] if argv else "plugin://plugin.video.sxtream/"
         handle = int(argv[1]) if len(argv) > 1 and argv[1] else -1
         query = argv[2][1:] if len(argv) > 2 and argv[2].startswith("?") else ""
-        return cls(base_url=base_url, handle=handle, params=dict(parse_qsl(query)))
+        params = dict(parse_qsl(query))
+        params.pop("profile", None)  # quem decide o perfil são os ajustes, não o link
+        return cls(base_url=base_url, handle=handle, params=params)
 
     def url(self, **params: object) -> str:
         clean = {key: str(value) for key, value in params.items() if value is not None}

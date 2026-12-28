@@ -42,7 +42,7 @@ Abra o add-on **sXtream** → **Configurações** e preencha em **Provedor**:
 - **Senha** (campo oculto)
 
 Outras abas: **Metadados** (idioma TMDB), **EPG** (ligar/validade), **Reprodução**
-(qualidade ao vivo e limite de banda), **Controle parental** (PIN), **Aparência**
+(qualidade ao vivo e limite de banda), **Controle parental** (criar ou trocar o PIN de 4 dígitos), **Aparência**
 (modo de visualização), **Sincronização LAN** e **Avançado** (validade do cache).
 
 > Nenhuma lista acompanha o add-on. Use a **sua própria conta** e apenas

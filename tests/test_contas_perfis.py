@@ -13,7 +13,6 @@ from sxtream import parental
 from sxtream.app.backup import apply_import_payload, backup_filename, build_export_payload
 from sxtream.app.services import AppContainer
 from sxtream.app.sync import _parse_streams
-from sxtream.app.sync_state import apply_snapshot, build_snapshot
 from sxtream.domain.models import KIDS_PROFILE, Category
 from sxtream.persistence.database import Database, clear_catalogs, open_account_database
 from sxtream.persistence.repository import CatalogRepository
@@ -110,19 +109,22 @@ class ContaTest(unittest.TestCase):
         self.assertFalse([nome for nome in tabelas if nome.endswith("_v8")])
 
     def test_perfil_kids_nao_entra_na_sincronizacao(self):
-        banco = open_account_database(self.pasta, "ana", "s", "http://um")
-        kids, principal = CatalogRepository(banco, KIDS_PROFILE), CatalogRepository(banco)
+        app = AppContainer({"profile_path": self.pasta, "active_profile": KIDS_PROFILE})
+        kids, principal = app.catalog, CatalogRepository(app.database)
         principal.upsert_media_items(
             _parse_streams("vod", 1, [{"stream_id": n, "name": f"F{n}"} for n in (1, 2)])
         )
         kids.add_favorite("vod", "1")
         kids.update_playback_progress("vod", "1", 5, 100)
-        enviado = build_snapshot(kids, "x")
+        enviado = app.sync_snapshot()
         self.assertEqual((enviado["favorites"], enviado["progress"]), ([], []))
         principal.add_favorite("vod", "2")
-        apply_snapshot(kids, build_snapshot(principal, "y"))
+        recebido = app.sync_snapshot()
+        principal.toggle_favorite("vod", "2")
+        recebido["favorites"][0]["addedAtMillis"] += 60_000
+        app.apply_sync_snapshot(recebido)
         self.assertEqual(kids.get_favorite_ids("vod"), ["1"])
-        self.assertIsNone(principal.get_playback_progress("vod", "1"))
+        self.assertEqual(principal.get_favorite_ids("vod"), ["2"])
 
 
 class Kodi:
@@ -295,6 +297,8 @@ class NavegacaoTest(unittest.TestCase):
 
     def test_favoritos_do_kids_sao_separados(self):
         self.catalogo.add_favorite("vod", "12")
+        # Favorito do Kids cuja categoria deixou de ser infantil não aparece.
+        CatalogRepository(self.catalogo.db, KIDS_PROFILE).add_favorite("vod", "12")
         self.entrar_no_kids()
         self.kodi.abrir(action="toggle_fav", section="vod", stream_id="11")
         self.assertEqual(

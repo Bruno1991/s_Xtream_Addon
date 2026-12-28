@@ -3,18 +3,10 @@
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from sxtream_epg import strip_accents
 
 PIN_DIGITS = 4
-
-
-def _normalize_text(text: str) -> str:
-    """Remove acentuação e converte para minúsculas para comparação uniforme."""
-    if not text:
-        return ""
-    normalized = unicodedata.normalize("NFKD", text)
-    ascii_text = "".join(c for c in normalized if not unicodedata.combining(c))
-    return ascii_text.lower()
 
 
 # Mesmas regras do app (AdultText.kt). Sem palavras soltas como "hot" ou "sexy": escondiam
@@ -28,7 +20,7 @@ _ADULT_AGE = re.compile(r"(?<!\d)(?:\+\s?18|18\s?\+)(?!\d)")
 
 def is_restricted(name: str = "", category_name: str = "") -> bool:
     """Conteúdo adulto pelo nome do título ou da categoria."""
-    text = _normalize_text(f"{name} {category_name}")
+    text = strip_accents(f"{name} {category_name}").lower()
     return bool(_ADULT_WORDS.search(text) or _ADULT_AGE.search(text))
 
 
@@ -41,7 +33,7 @@ _KIDS_CATEGORY = re.compile(
 
 def is_kids_category(name: str) -> bool:
     """Categoria liberada no perfil Kids: infantil pelo nome e nunca adulta."""
-    return bool(_KIDS_CATEGORY.search(_normalize_text(name))) and not is_restricted(
+    return bool(_KIDS_CATEGORY.search(strip_accents(name).lower())) and not is_restricted(
         category_name=name
     )
 
@@ -83,19 +75,27 @@ def create_pin(addon: object) -> bool:
     return True
 
 
-def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bool:
-    """Pede o PIN; sem PIN cadastrado, pede para criar um."""
-    from sxtream_core.notifications import notify_error, notify_info
+def _check_pin(addon: object, saved: str, reason: str) -> bool:
+    from sxtream_core.notifications import notify_error
 
-    saved = _saved_pin(addon)
-    if not saved:
-        return create_pin(addon)
     entered = _ask_pin(f"Digite o PIN ({reason})", saved)
     if not entered:
         return False
     # Até a 1.2.1 o PIN criado era cortado em 6 dígitos, sem avisar.
     if saved not in (entered, entered[:6]):
         notify_error("Controle Parental", "PIN incorreto")
+        return False
+    return True
+
+
+def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bool:
+    """Pede o PIN; sem PIN cadastrado, pede para criar um."""
+    from sxtream_core.notifications import notify_info
+
+    saved = _saved_pin(addon)
+    if not saved:
+        return create_pin(addon)
+    if not _check_pin(addon, saved, reason):
         return False
     if not _is_valid_pin(saved):
         notify_info("Controle Parental", f"O PIN agora tem {PIN_DIGITS} dígitos. Crie um novo.")
@@ -104,9 +104,8 @@ def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bo
 
 
 def change_pin(addon: object) -> None:
-    # Sem PIN, ou com um do formato antigo, a própria conferência já pede o novo.
-    had_valid_pin = _is_valid_pin(_saved_pin(addon))
-    if verify_parental_pin(addon, reason="Trocar PIN") and had_valid_pin:
+    saved = _saved_pin(addon)
+    if not saved or _check_pin(addon, saved, "Trocar PIN"):
         create_pin(addon)
 
 

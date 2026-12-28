@@ -70,7 +70,7 @@ class AppContainer:
                 self.settings.get("profile_path", ""),
                 self.settings.get("xtream_username", "").strip(),
                 self.settings.get("xtream_password", "").strip(),
-                self.settings.get("xtream_url", "").strip(),
+                XtreamClient.normalize_host(self.settings.get("xtream_url", "")),
             )
         return self._database
 
@@ -95,33 +95,40 @@ class AppContainer:
             return [category for category in categories if is_kids_category(category.name)]
         return categories
 
-    def is_category_allowed(self, section: str, category_id: str) -> bool:
-        return not self.is_kids or category_id in {
-            category.category_id for category in self.categories(section)
-        }
+    def _category_ids(self, section: str) -> set[str]:
+        return {category.category_id for category in self.categories(section)}
 
-    def is_item_allowed(self, section: str, item_id: str) -> bool:
-        """No Kids, só o que está no catálogo, em categoria infantil e sem nome adulto."""
-        if not self.is_kids:
-            return True
+    def kids_can_open_category(self, section: str, category_id: str) -> bool:
+        return category_id in self._category_ids(section)
+
+    def kids_can_open_item(self, section: str, item_id: str) -> bool:
         item = self.catalog.get_media_item(section, item_id)
-        return (
-            item is not None
-            and self.is_category_allowed(section, item.category_id)
-            and not is_restricted(name=item.name)
-        )
+        return item is not None and bool(self.split_adult(section, [item])[0])
 
     def search(self, section: str, query: str) -> list[MediaItem]:
-        allowed = {c.category_id for c in self.categories(section)} if self.is_kids else None
+        allowed = self._category_ids(section) if self.is_kids else None
         limit = 300 if section == "live" else 100  # ao vivo junta as qualidades depois
         return self.catalog.search_media(section, query, limit, category_ids=allowed)
 
     def split_adult(
         self, section: str, items: Sequence[MediaItem]
     ) -> tuple[list[MediaItem], list[MediaItem]]:
-        """Separa o conteúdo adulto, que só aparece com o PIN."""
-        names = {c.category_id: c.name for c in self.catalog.get_categories(section)}
-        adult_categories = {id_ for id_, name in names.items() if is_restricted(category_name=name)}
+        """Separa o que o perfil vê direto do conteúdo adulto, que só aparece com o PIN.
+
+        No Kids sobra só o infantil, e o conteúdo adulto nem é citado.
+        """
+        if self.is_kids:
+            allowed = self._category_ids(section)
+            return [
+                item
+                for item in items
+                if item.category_id in allowed and not is_restricted(name=item.name)
+            ], []
+        adult_categories = {
+            category.category_id
+            for category in self.catalog.get_categories(section)
+            if is_restricted(category_name=category.name)
+        }
         open_items: list[MediaItem] = []
         adult_items: list[MediaItem] = []
         for item in items:
@@ -211,15 +218,20 @@ class AppContainer:
 
         return get_device_id(self.settings.get("profile_path", ""))
 
+    @property
+    def _synced_catalog(self) -> CatalogRepository:
+        """Só o perfil principal é sincronizado; o Kids fica no aparelho."""
+        return CatalogRepository(self.database, MAIN_PROFILE)
+
     def sync_snapshot(self) -> dict[str, object]:
         from sxtream.app.sync_state import build_snapshot
 
-        return build_snapshot(self.catalog, self.device_id)
+        return build_snapshot(self._synced_catalog, self.device_id)
 
     def apply_sync_snapshot(self, snapshot: dict[str, object]) -> dict[str, int]:
         from sxtream.app.sync_state import apply_snapshot
 
-        return apply_snapshot(self.catalog, snapshot)
+        return apply_snapshot(self._synced_catalog, snapshot)
 
     def sync_lan(self) -> dict[str, int]:
         """Troca favoritos e progresso com os aparelhos da mesma conta na rede local."""

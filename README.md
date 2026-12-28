@@ -20,7 +20,8 @@ um com as particularidades da sua plataforma. Roda em PC, Android, TV Box e
 - **EPG** (guia): programa atual e próximo nos canais, com provedores
   **Claro TV+** e **XMLTV** do próprio provedor Xtream, cache com validade.
 - **Metadados TMDB** (idioma configurável) para capas e fichas.
-- **Controle parental** por PIN, inclusive por categoria em Busca/Favoritos.
+- **Perfil Kids**, só com categorias infantis, e **controle parental** com PIN de 4 dígitos.
+- **Favoritos, progresso e catálogo separados por conta.**
 - **Sincronização na rede local** com o app sXtream e outros Kodi da mesma conta:
   favoritos e progresso, com criptografia, manual ou automática.
 - **Qualidade ao vivo** e **limite de banda** configuráveis.

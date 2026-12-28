@@ -27,7 +27,7 @@ Dependências declaradas nos `addon.xml` (`<requires>`): o vídeo depende de
 bootstrap.py           ponto de entrada (default.py chama sxtream.bootstrap.run)
 routing.py             Request/URL do plugin:// e despacho por action
 navigation_contract.py contrato das ações e parâmetros de navegação
-parental.py            bloqueio por PIN (inclusive por categoria)
+parental.py            PIN de 4 dígitos, conteúdo adulto e filtro do Perfil Kids
 domain/                regras de catálogo e canais ao vivo (sem Kodi)
   catalog.py, live_channels.py, models.py
 infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdlib);
@@ -76,6 +76,16 @@ Ao abrir o add-on, o plugin só avisa (`events.notify_addon_in_use`). O serviço
 venceu e baixa uma parte por vez (ao vivo, filmes, séries, guia), nunca durante um vídeo; a que
 falhar só é tentada de novo depois de 5 minutos. As telas abrem sempre do que está salvo.
 Resposta ruim do painel não apaga nada (`app/sync.py: sync_section_catalog`).
+
+## Contas e perfis
+
+`persistence/database.py: open_account_database` escolhe o banco pela conta: `sxtream.db` para a
+primeira e `sxtream-<hash>.db` para as outras. É a mesma conta quando o usuário é igual e a senha
+**ou** o endereço também é. Dentro do banco, favoritos, remoções e progresso têm `profile_id`
+(`main` ou `kids`). O perfil ativo e o PIN ficam nos ajustes do Kodi, em campos ocultos.
+
+No Kids, os links gerados levam `profile=kids`, para o Kodi não reaproveitar do cache uma lista do
+perfil principal, e todo link recebido é conferido antes de abrir.
 
 ## Fluxo de reprodução (resumo)
 

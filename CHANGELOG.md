@@ -11,9 +11,19 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - **Um card por canal**: "ESPN FHD", "ESPN HD" e "ESPN SD" viram um só. "Escolher
   qualidade" no menu do canal toca uma transmissão específica.
 - Categorias ao vivo que só diferem na qualidade ou no prefixo ficam unidas, como no app.
+- **Perfil Kids**: mostra só as categorias infantis, com favoritos e progresso próprios.
+  Sair dele, abrir os ajustes ou sincronizar pede o PIN.
+- **Um banco por conta**: cada conta tem os seus favoritos, progresso e catálogo. O que já
+  estava salvo fica com a conta em uso; trocar só a senha ou só o endereço não perde nada.
 
 ### Alterado
 - O limite de qualidade e de banda passa a valer; "Automática" vai até Full HD.
+- **PIN de 4 dígitos**. O antigo ainda abre e, em seguida, o add-on pede um novo. Criar e
+  trocar é por um botão nos ajustes, onde o PIN não aparece mais.
+- Título adulto em busca, favoritos e categorias comuns fica atrás de um item com cadeado.
+- Conteúdo adulto segue a mesma regra do app: Hot Wheels e afins deixam de ser bloqueados.
+- O backup guarda os dois perfis e não entra em outra conta. "Limpar Catálogo" vale para
+  todas as contas do aparelho.
 - Favoritar vale para o canal em qualquer qualidade; os favoritos mostram a qualidade.
 - Catálogo e guia são atualizados pelo serviço, uma parte por vez e nunca durante um vídeo.
   As categorias salvas abrem na hora, mesmo com o servidor fora.
@@ -24,7 +34,7 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - Falha do painel ou da Claro TV+ apagava o catálogo ou o guia salvo.
 - "Sincronizar Tudo" falhava em plano sem filmes ou séries.
 - Ponto de retomada se perdia ao trocar de vídeo ou fechar o Kodi; agora grava a cada minuto.
-- PIN: os números não aparecem mais ao digitar, e senha com mais de 6 dígitos confere.
+- PIN: os números não aparecem mais ao digitar.
 - Conta com `#`, `?` ou `/` na senha não reproduzia.
 
 ### Removido
