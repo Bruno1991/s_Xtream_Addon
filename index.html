@@ -177,6 +177,8 @@
       word-break: break-all;
     }
 
+    .files a { color: var(--slate-50); }
+
     .tip {
       font-size: 0.85rem;
       color: var(--slate-100);
@@ -237,7 +239,7 @@
       </p>
 
       <div class="cta-row">
-        <a href="repository.sxtream-1.0.1.zip" id="download-btn" class="btn btn-primary" autofocus>
+        <a id="download-btn" class="btn btn-primary" href="repository.sxtream-1.0.1.zip" autofocus>
           ⬇ Baixar repositório
         </a>
         <a
@@ -271,8 +273,14 @@
       <div class="url-box">https://bruno1991.github.io/s_Xtream_Addon/</div>
       <p class="tip">
         Depois, em <strong>Add-ons → Instalar de um arquivo ZIP</strong>, escolha essa fonte e
-        selecione o arquivo <strong>repository.sxtream-….zip</strong> que aparece no topo da lista.
+        selecione o arquivo <strong>repository.sxtream-….zip</strong> que aparece na lista.
       </p>
+      <!-- Lido pelo Kodi ao abrir a fonte: ele só lista links cujo texto é igual ao destino,
+           e o Kodi 19 exige href como único atributo. Não estilizar nem renomear estes links. -->
+      <div class="url-box files">
+        <a href="repository.sxtream-1.0.1.zip">repository.sxtream-1.0.1.zip</a><br>
+        <a href="zips/">zips/</a>
+      </div>
     </section>
 
     <section class="grid">
