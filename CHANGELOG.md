@@ -3,6 +3,24 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] — não publicada
+
+### Adicionado
+- **Sincronização com o app sXtream** (Android, TV e PC) e entre Kodi, na rede local:
+  favoritos, remoções e progresso de filmes e episódios. Só entre aparelhos da mesma
+  conta, com AES-256-GCM; funciona com o app a partir da 1.2.1.
+- Serviço do Kodi que sincroniza ao abrir, a cada 5 minutos e quando algo muda.
+
+### Alterado
+- Remoção de favorito agora se propaga (no app, a partir da versão seguinte à 1.2.1).
+
+### Corrigido
+- O Kodi ficava preso ao fechar por causa da escuta de rede do plugin.
+
+### Removido
+- Sincronização antiga entre Kodi (UDP 54242), sem criptografia e sem conferir a conta.
+  Atualize todos os Kodi para a 1.2.0.
+
 ## [1.1.1] — 2026-12-28
 
 ### Corrigido

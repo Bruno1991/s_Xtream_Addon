@@ -1,4 +1,5 @@
 """TLS do HttpClient: fallback tolerante é escopado e só para erro de certificado."""
+
 import ssl
 import unittest
 

@@ -30,7 +30,8 @@ navigation_contract.py contrato das ações e parâmetros de navegação
 parental.py            bloqueio por PIN (inclusive por categoria)
 domain/                regras de catálogo e canais ao vivo (sem Kodi)
   catalog.py, live_channels.py, models.py
-infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdlib)
+infrastructure/        http.py — HTTP/TLS tolerante, gzip, timeouts (só stdlib);
+                       aes_gcm.py — AES-256-GCM em Python puro
 persistence/           database.py, repository.py — SQLite + cache do catálogo
 providers/
   xtream/client.py     player_api.php, montagem de stream/xmltv (puro)
@@ -39,7 +40,11 @@ ui/                    dialogs.py, directory.py (cards), player.py
 app/
   services.py          AppContainer (injeção de dependências/configurações)
   sync.py              sincronização de catálogo
-  lan_sync.py          descoberta/replicação de favoritos na LAN (UDP)
+  settings.py          leitura das configurações do Kodi
+  lan_sync.py          protocolo de sincronização, o mesmo do app sXtream (puro)
+  sync_state.py        favoritos/progresso <-> SyncSnapshot do app (puro)
+  backup.py            exportar/importar favoritos em arquivo
+service.py             serviço do Kodi: responde e sincroniza em segundo plano
 ```
 
 ### Fronteira "fala com o Kodi" × "puro"

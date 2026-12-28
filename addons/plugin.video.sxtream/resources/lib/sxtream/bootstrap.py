@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import suppress
 
 from sxtream.app.services import AppContainer
 from sxtream.app.sync import ensure_categories_loaded, ensure_streams_loaded
@@ -293,8 +294,6 @@ def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
         app.trigger_background_epg_sync_if_expired()
     if hasattr(app, "trigger_background_catalog_sync_if_expired"):
         app.trigger_background_catalog_sync_if_expired()
-    if hasattr(app, "trigger_background_lan_sync"):
-        app.trigger_background_lan_sync()
 
     view_mode = getattr(app, "preferred_view_mode", 54)
     init_directory(request.handle, "movies")
@@ -558,6 +557,9 @@ def _show_series_episodes(
                 stream_id=ep_id,
                 extension=ep_ext,
                 title=ep_title,
+                series_id=series_id,
+                season_num=season_num,
+                episode_num=ep_int,
             )
             add_folder(
                 request.handle,
@@ -660,6 +662,17 @@ def _play_item(
         _fail_playable(request.handle)
         return
 
+    if section == "series" and request.params.get("series_id"):
+        with suppress(Exception):
+            app.catalog.save_episode_ref(
+                stream_id,
+                request.params["series_id"],
+                int(request.params.get("season_num", "1")),
+                int(request.params.get("episode_num", "1")),
+                title,
+                extension,
+            )
+
     from sxtream.ui.player import play_video
 
     play_video(request.handle, app, section, stream_id, url)
@@ -706,30 +719,14 @@ def _play_live_channel(
 def run(argv: list[str]) -> None:
     """Entrypoint estrutural com o contrato oficial de navegação do sXtream."""
     import xbmcaddon
-    import xbmcvfs
+
+    from sxtream.app.settings import load_settings
 
     request = Request.from_argv(argv)
     addon = xbmcaddon.Addon()
     fanart = addon.getAddonInfo("fanart")
-    epg_addon = xbmcaddon.Addon("script.module.sxtream.epg")
 
-    settings = {
-        "xtream_url": addon.getSetting("xtream_url"),
-        "xtream_username": addon.getSetting("xtream_username"),
-        "xtream_password": addon.getSetting("xtream_password"),
-        "tmdb_language": addon.getSetting("tmdb_language"),
-        "epg_enabled": addon.getSetting("epg_enabled") or "true",
-        "epg_ttl_hours": addon.getSetting("epg_ttl_hours") or "6",
-        "cache_ttl_hours": addon.getSetting("cache_ttl_hours") or "12",
-        "live_max_quality": addon.getSetting("live_max_quality") or "auto",
-        "live_bandwidth_limit_mbps": addon.getSetting("live_bandwidth_limit_mbps") or "0",
-        "preferred_view_mode": addon.getSetting("preferred_view_mode"),
-        "lan_sync_enabled": addon.getSetting("lan_sync_enabled") or "true",
-        "lan_sync_auto": addon.getSetting("lan_sync_auto") or "true",
-        "profile_path": xbmcvfs.translatePath(addon.getAddonInfo("profile")),
-        "epg_profile_path": xbmcvfs.translatePath(epg_addon.getAddonInfo("profile")),
-    }
-    app = AppContainer(settings)
+    app = AppContainer(load_settings())
 
     if request.action in {"", "home"}:
         _show_home(request, app, fanart)
@@ -833,7 +830,10 @@ def run(argv: list[str]) -> None:
             import xbmc
             from sxtream_core.notifications import notify_success
 
+            from sxtream.service import notify_data_changed
+
             added = app.catalog.toggle_favorite(section, stream_id)
+            notify_data_changed()
             notify_success(
                 "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
             )

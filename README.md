@@ -21,8 +21,8 @@ um com as particularidades da sua plataforma. Roda em PC, Android, TV Box e
   **Claro TV+** e **XMLTV** do próprio provedor Xtream, cache com validade.
 - **Metadados TMDB** (idioma configurável) para capas e fichas.
 - **Controle parental** por PIN, inclusive por categoria em Busca/Favoritos.
-- **Sincronização LAN**: favoritos de canais replicados entre aparelhos da
-  mesma rede, manual ou automática.
+- **Sincronização na rede local** com o app sXtream e outros Kodi da mesma conta:
+  favoritos e progresso, com criptografia, manual ou automática.
 - **Qualidade ao vivo** e **limite de banda** configuráveis.
 - **Cache do catálogo** em disco com validade configurável.
 - **Modos de visualização** preferidos e traduções **pt-BR** e **en-GB**.

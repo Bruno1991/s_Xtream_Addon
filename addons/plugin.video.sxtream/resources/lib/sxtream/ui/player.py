@@ -18,11 +18,11 @@ RESUMABLE_MEDIA_TYPES = frozenset({"vod", "series"})
 
 
 def resume_progress_to_save(position: float, total: float) -> tuple[float, float] | None:
-    """Progresso a gravar ao fim da reprodução; (0, 0) limpa o resume de item assistido."""
+    """Progresso a gravar ao fim da reprodução; posição igual ao total marca como assistido."""
     if total <= 0 or position <= 0:
         return None
     if position / total >= RESUME_MAX_RATIO:
-        return (0.0, 0.0)
+        return (total, total)
     return (position, total)
 
 
@@ -60,7 +60,10 @@ def track_playback_progress(
 
     progress = resume_progress_to_save(position, total)
     if progress is not None:
+        from sxtream.service import notify_data_changed
+
         app.catalog.update_playback_progress(media_type, item_id, *progress)
+        notify_data_changed()
 
 
 def play_video(

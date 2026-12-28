@@ -52,6 +52,14 @@ CREATE TABLE IF NOT EXISTS favorites (
     PRIMARY KEY (media_type, item_id)
 );
 
+-- Remoções: sem elas a sincronização traria de volta o favorito apagado.
+CREATE TABLE IF NOT EXISTS favorite_removals (
+    media_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    removed_at TEXT NOT NULL,
+    PRIMARY KEY (media_type, item_id)
+);
+
 CREATE TABLE IF NOT EXISTS live_channel_favorites (
     channel_key TEXT PRIMARY KEY,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -70,6 +78,16 @@ CREATE TABLE IF NOT EXISTS playback_progress (
     total REAL NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (media_type, item_id)
+);
+
+-- A que série pertence o episódio (o progresso guarda só o id do episódio).
+CREATE TABLE IF NOT EXISTS episode_refs (
+    item_id TEXT PRIMARY KEY,
+    series_id TEXT NOT NULL,
+    season INTEGER NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    extension TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS user_preferences (

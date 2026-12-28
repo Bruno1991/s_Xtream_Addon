@@ -43,14 +43,14 @@ def show_sync_dialog(app: AppContainer) -> None:
         sanitize_error_message,
     )
 
-    from sxtream.app.lan_sync import apply_import_payload, broadcast_lan_sync, build_export_payload
+    from sxtream.app.backup import apply_import_payload, build_export_payload
     from sxtream.app.sync import sync_full_catalog
 
     options = [
         "Sincronizar Tudo (Catálogo + EPG)",
         "Sincronizar Catálogo Completo (Xtream)",
         "Sincronizar Guia de Programação (EPG)",
-        "Sincronização LAN (Buscar Dispositivos na Rede)",
+        "Sincronizar com Outros Aparelhos (App sXtream e Kodi)",
         "Exportar Backup (Salvar Arquivo)",
         "Importar Backup (Restaurar Arquivo)",
         "Limpar Catálogo e Cache Local",
@@ -119,27 +119,27 @@ def show_sync_dialog(app: AppContainer) -> None:
 
     elif choice == 3:
         progress = xbmcgui.DialogProgress()
-        progress.create("sXtream", "Buscando outros aparelhos Kodi na rede local...")
+        progress.create("sXtream", "Procurando aparelhos da mesma conta na rede local...")
         try:
-            progress.update(30, "Enviando broadcast UDP na LAN...")
-            res = broadcast_lan_sync(app, timeout=2.0)
-            progress.update(100, "Sincronização LAN concluída!")
-            peers = res.get("peers_found", 0)
-            favs = res.get("favorites_synced", 0)
-            if peers > 0:
+            progress.update(30, "Trocando favoritos e progresso...")
+            result = app.sync_lan()
+            if result["peers_synced"]:
                 notify_success(
                     "sXtream",
-                    f"LAN: {peers} dispositivo(s) encontrado(s), {favs} favoritos mesclados!",
+                    f"{result['peers_synced']} aparelho(s): "
+                    f"+{result['favorites_added']} / -{result['favorites_removed']} favoritos, "
+                    f"{result['progress_updated']} progresso(s)",
                 )
                 xbmc.executebuiltin("Container.Refresh")
+            elif result["peers_found"]:
+                notify_error("sXtream", "Aparelho encontrado, mas a troca de dados falhou.")
             else:
-                local_ip = _get_local_ip()
                 dialog.ok(
-                    "sXtream — Sincronização LAN",
-                    f"Nenhum outro aparelho sXtream foi detectado nesta busca.\n\n"
-                    f"Seu IP Local: {local_ip}\n"
-                    "Certifique-se de que o outro dispositivo Kodi esteja ligado na mesma "
-                    "rede Wi-Fi/LAN com o sXtream aberto.",
+                    "sXtream — Sincronizar Aparelhos",
+                    "Nenhum outro aparelho com a mesma conta foi encontrado.\n\n"
+                    f"Seu IP Local: {_get_local_ip()}\n"
+                    "Deixe o app sXtream aberto na tela (ou o Kodi ligado) no outro aparelho, "
+                    "na mesma rede e com o mesmo servidor, usuário e senha.",
                 )
         except Exception as exc:
             notify_error("sXtream", f"Erro na sincronização LAN: {sanitize_error_message(exc)}")
@@ -174,8 +174,7 @@ def show_sync_dialog(app: AppContainer) -> None:
         try:
             with open(export_file, encoding="utf-8") as f:
                 data = json.load(f)
-            res = apply_import_payload(app, data)
-            count = res.get("favorites_applied", 0)
+            count = apply_import_payload(app, data)
             notify_success("sXtream", f"{count} favoritos restaurados com sucesso!")
             xbmc.executebuiltin("Container.Refresh")
         except Exception as exc:

@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from sxtream_epg import EpgService
     from sxtream_epg.models import EpgProgram
 
+    from sxtream.app.lan_sync import Account
     from sxtream.domain.live_channels import LiveCatalog
     from sxtream.domain.models import MediaItem
     from sxtream.providers.tmdb.client import TmdbClient
@@ -182,11 +183,39 @@ class AppContainer:
 
         return triggered
 
-    def trigger_background_lan_sync(self) -> bool:
-        """Dispara descoberta e sincronização de favoritos na rede local (LAN)."""
-        from sxtream.app.lan_sync import trigger_background_lan_sync
+    @property
+    def lan_account(self) -> Account | None:
+        """Conta usada na sincronização local; ``None`` se desligada ou sem login."""
+        from sxtream.app.lan_sync import Account
 
-        return trigger_background_lan_sync(self)
+        if self.settings.get("lan_sync_enabled") == "false" or not self.xtream.is_configured:
+            return None
+        return Account(self.xtream.host, self.xtream.username, self.xtream.password)
+
+    @property
+    def device_id(self) -> str:
+        from sxtream.app.lan_sync import get_device_id
+
+        return get_device_id(self.settings.get("profile_path", ""))
+
+    def sync_snapshot(self) -> dict[str, object]:
+        from sxtream.app.sync_state import build_snapshot
+
+        return build_snapshot(self.catalog, self.device_id)
+
+    def apply_sync_snapshot(self, snapshot: dict[str, object]) -> dict[str, int]:
+        from sxtream.app.sync_state import apply_snapshot
+
+        return apply_snapshot(self.catalog, snapshot)
+
+    def sync_lan(self) -> dict[str, int]:
+        """Troca favoritos e progresso com os aparelhos da mesma conta na rede local."""
+        from sxtream.app.lan_sync import sync_now
+
+        account = self.lan_account
+        if account is None:
+            raise ValueError("Ative a sincronização LAN e configure a conta Xtream")
+        return sync_now(account, self.device_id, self.sync_snapshot, self.apply_sync_snapshot)
 
     def get_items_epg_schedule(
         self,

@@ -4,7 +4,7 @@ Meta de produto: o add-on do Kodi (`s_Xtream_Addon`) e o app Android
 (`../s_Xtream_App`) devem oferecer **as mesmas funcionalidades**, cada um com as
 particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 
-> Levantada no código em 28/12/2026 (add-on 1.1.1, app 1.2.1); não é validação em
+> Levantada no código em 28/12/2026 (add-on 1.2.0, app 1.2.1); não é validação em
 > aparelho. Legenda: ✅ existe · 🟡 parcial · ⬜ não existe.
 
 ## Matriz de funcionalidades
@@ -25,25 +25,27 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Escolher categorias a bloquear | ⬜ | 🟡 | app tem a regra, falta a tela; add-on bloqueia só por palavra-chave |
 | Limite de qualidade/banda ao vivo | 🟡 | ⬜ | add-on tem o ajuste, mas só vale em `play_channel`, que nenhum menu usa |
 | Catálogo salvo no aparelho | ✅ | ✅ | |
-| Sincronização na rede local | 🟡 | ✅ | add-on: só favoritos; app: perfis, favoritos e progresso |
-| Sincronização add-on ↔ app | ⬜ | ⬜ | protocolos incompatíveis (abaixo) |
+| Sincronização na rede local, inclusive add-on ↔ app | ✅ | ✅ | detalhes abaixo |
 | Atualização automática | ✅ | ✅ | repositório Kodi / manifesto assinado |
 | Inglês (en-GB) | 🟡 | ⬜ | add-on: só os ajustes |
 | Rádio (sRadio) | ✅ | ⬜ | |
 
 ## Sincronização add-on ↔ app
 
-Hoje cada lado só conversa com aparelhos do mesmo tipo:
+Os dois usam o mesmo protocolo (v2): descoberta por UDP 48621 e troca por TCP com
+AES-256-GCM. A chave sai de servidor + usuário + senha, então só aparelhos da mesma
+conta se enxergam. No add-on: `app/lan_sync.py`, `app/sync_state.py` e
+`infrastructure/aes_gcm.py`; no app: `core/sync-lan` e `core/sync-model`.
 
-| | Add-on | App |
-|---|---|---|
-| Transporte | UDP 54242 | descoberta UDP 48621 + troca TCP |
-| Proteção | nenhuma; aceita qualquer aparelho da rede | AES-256-GCM, chave derivada da conta Xtream |
-| Conta | não confere | só a mesma conta |
-| Dados | favoritos | perfis, favoritos e progresso |
-| Remoção de favorito | não propaga | não propaga |
+| Dado | Situação |
+|---|---|
+| Favoritos (ao vivo, filmes, séries) | nos dois sentidos |
+| Progresso de filmes e episódios | nos dois sentidos; vale o mais recente |
+| Remoção de favorito | exige app **posterior** à 1.2.1; com a 1.2.1 cada lado mantém a sua lista |
+| Perfis | o add-on não tem perfis: troca só com o **perfil principal** do app |
 
-Os identificadores já batem (`live|vod|series` + id do painel). O caminho é o
-add-on adotar o protocolo do app. Obstáculo: a biblioteca padrão do Python não tem
-AES-GCM; é preciso implementá-lo em Python puro ou acrescentar ao app um modo só
-com primitivas da stdlib.
+Limites:
+- o app só responde com a tela aberta; o Kodi, enquanto estiver ligado;
+- servidor, usuário e senha precisam ser os mesmos: o mesmo painel por outro endereço
+  (DNS reserva) conta como outra conta;
+- episódio assistido no Kodi antes da 1.2.0 só sincroniza depois de tocado de novo.

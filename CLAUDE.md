@@ -47,7 +47,8 @@ Sem toolchain do Kodi nesta máquina: a validação automática é `unittest` +
 - `persistence/` — `database.py`, `repository.py` (SQLite + cache)
 - `providers/` — `xtream/client.py`, `tmdb/client.py`
 - `ui/` — `dialogs.py`, `directory.py`, `player.py`
-- `app/` — `services.py` (container), `sync.py`, `lan_sync.py`
+- `app/` — `services.py` (container), `sync.py`, `lan_sync.py`, `sync_state.py`, `backup.py`
+- `service.py` — serviço do Kodi (sincronização em segundo plano)
 
 ### Regra de dependência (obrigatória)
 Código que fala com o Kodi importa `xbmc*`; o restante é **Python puro e
@@ -100,6 +101,9 @@ testável** sem o Kodi. Em particular `providers/xtream/client.py`,
   com `href` como único atributo). A landing mantém esses links; `tests/test_fonte_kodi.py` confere.
   Todo arquivo da raiz que o Kodi lê (`addons.xml`, `addons.xml.md5`) também precisa estar listado: ele guarda a
   listagem da fonte em memória e recusa, sem ir à rede, o que não apareceu nela ("CRepository: failed read").
+- **Protocolo de sincronização é do app também**: `app/lan_sync.py` espelha `core/sync-lan` e `core/sync-model` do
+  `s_Xtream_App`. Mudou um lado, mude o outro; `tests/test_lan_sync.py` e `KodiInteropTest.kt` usam o mesmo vetor.
+- **Nada de thread permanente no plugin**: ela impede o Kodi de encerrar. Trabalho contínuo fica no `service.py`.
 
 ## Teste final no Kodi (equivale ao "instalar no A23")
 
