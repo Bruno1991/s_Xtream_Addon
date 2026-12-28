@@ -11,7 +11,8 @@
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
     <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-    <news>1.4.6 - Novo icone do modulo EPG.</news>
+    <news>1.4.7 - Busca de nomes mais rapida e codigo organizado.
+1.4.6 - Novo icone do modulo EPG.</news>
     <assets>
       <icon>icon.png</icon>
       <fanart>fanart.jpg</fanart>

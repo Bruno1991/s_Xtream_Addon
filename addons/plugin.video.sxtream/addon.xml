@@ -18,7 +18,8 @@
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
     <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-    <news>1.2.0 - Sincroniza favoritos e progresso com o app sXtream e outros Kodi da mesma conta, com criptografia.</news>
+    <news>1.3.0 - Perfil Kids, PIN de 4 digitos que tambem protege os ajustes, favoritos por conta, um card por canal e servidores reserva.
+1.2.0 - Sincroniza favoritos e progresso com o app sXtream e outros Kodi da mesma conta, com criptografia.</news>
     <assets>
       <icon>icon.png</icon>
       <fanart>fanart.jpg</fanart>

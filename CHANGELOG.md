@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
-## [1.3.0] — não publicada
+## [1.3.0] — 2026-12-28
 
 ### Adicionado
 - **Servidores reserva**: outros endereços do mesmo provedor nas configurações; o add-on
