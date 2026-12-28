@@ -7,7 +7,7 @@ import socket
 from contextlib import suppress
 from typing import Any, Callable
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 from sxtream.infrastructure.http import HttpClient
 
@@ -164,4 +164,5 @@ class XtreamClient:
         roots = {"live": "live", "vod": "movie", "series": "series"}
         root = roots.get(media_type, "live")
         ext = extension.lstrip(".") or ("ts" if media_type == "live" else "mp4")
-        return f"{self.host}/{root}/{self.username}/{self.password}/{stream_id}.{ext}"
+        username, password = (quote(value, safe="") for value in (self.username, self.password))
+        return f"{self.host}/{root}/{username}/{password}/{stream_id}.{ext}"

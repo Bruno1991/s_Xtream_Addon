@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 import xbmc
 import xbmcgui
 import xbmcplugin
 
+from sxtream.events import notify_data_changed
+
 if TYPE_CHECKING:
     from sxtream.app.services import AppContainer
 
 # Abaixo disso a retomada é oferecida; acima, o item conta como assistido.
 RESUME_MAX_RATIO = 0.95
+SAVE_EVERY_READS = 60  # uma leitura por segundo
 RESUMABLE_MEDIA_TYPES = frozenset({"vod", "series"})
 
 
@@ -25,6 +30,13 @@ def resume_progress_to_save(position: float, total: float) -> tuple[float, float
     return (position, total)
 
 
+def _is_playing(player: Any, url: str) -> bool:
+    try:
+        return bool(player.isPlayingVideo()) and player.getPlayingFile() == url
+    except RuntimeError:
+        return False
+
+
 def track_playback_progress(
     app: AppContainer,
     media_type: str,
@@ -34,34 +46,40 @@ def track_playback_progress(
     monitor: Any,
     start_timeout_s: float = 30.0,
 ) -> None:
-    """Acompanha a reprodução de VOD/episódio e grava o ponto de retomada quando ela termina.
+    """Acompanha a reprodução de VOD/episódio e grava o ponto de retomada.
 
     Lê a posição por polling enquanto o próprio item toca: nos callbacks de parada do
     xbmc.Player o getTime() já não responde, então a última posição lida é a que vale.
+    Grava a cada minuto também: o Kodi pode ser encerrado à força, sem chance de gravar no fim.
     """
     waited = 0.0
-    while not player.isPlayingVideo():
+    while not _is_playing(player, url):  # o vídeo anterior ainda pode estar na tela
         if waited >= start_timeout_s or monitor.waitForAbort(0.5):
             return
         waited += 0.5
 
+    def save() -> bool:
+        progress = resume_progress_to_save(position, total)
+        if progress is not None:
+            app.catalog.update_playback_progress(media_type, item_id, *progress)
+        return progress is not None
+
     position = total = 0.0
-    while not monitor.abortRequested() and player.isPlayingVideo():
+    reads = 0
+    while not monitor.abortRequested() and _is_playing(player, url):
         try:
-            if player.getPlayingFile() != url:
-                break  # o usuário trocou de item; não atribuir outro progresso a este
             position = player.getTime()
             total = player.getTotalTime()
         except RuntimeError:
             break
+        reads += 1
+        if reads % SAVE_EVERY_READS == 0:
+            with suppress(sqlite3.Error):  # banco ocupado: a gravação do fim resolve
+                save()
         if monitor.waitForAbort(1):
             break
 
-    progress = resume_progress_to_save(position, total)
-    if progress is not None:
-        from sxtream.events import notify_data_changed
-
-        app.catalog.update_playback_progress(media_type, item_id, *progress)
+    if save():
         notify_data_changed()
 
 

@@ -26,6 +26,10 @@ class TestXtreamClient(unittest.TestCase):
         url = self._cli().stream_url("live", "55")
         self.assertEqual(url, "http://painel.exemplo:8080/live/usuario/senha/55.ts")
 
+    def test_stream_url_com_simbolos_na_senha(self):
+        url = XtreamClient("http://painel.exemplo", "a/b", "s#1?").stream_url("live", "5")
+        self.assertEqual(url, "http://painel.exemplo/live/a%2Fb/s%231%3F/5.ts")
+
     def test_stream_url_vod_mp4(self):
         url = self._cli().stream_url("vod", "900", "mkv")
         self.assertEqual(url, "http://painel.exemplo:8080/movie/usuario/senha/900.mkv")

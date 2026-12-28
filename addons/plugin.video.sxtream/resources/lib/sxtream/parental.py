@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+MAX_PIN_DIGITS = 6
 RESTRICTED_KEYWORDS = [
     "xxx",
     "adulto",
@@ -81,11 +82,11 @@ def prompt_pin_dialog(heading: str) -> str | None:
     import xbmcgui
 
     dialog = xbmcgui.Dialog()
-    # numeric(0, heading, default) -> input numérico nativo
-    entered = dialog.numeric(0, heading, "")
+    # numeric(tipo, título, valor inicial, esconder o que é digitado)
+    entered = dialog.numeric(0, heading, "", True)
     if entered is None or entered == "":
         return None
-    return str(entered).strip()[:6]
+    return str(entered).strip()
 
 
 def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bool:
@@ -99,9 +100,10 @@ def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bo
         notify_info(
             "Controle Parental", "Cadastre uma senha de até 6 dígitos para proteger o conteúdo."
         )
+        # Nas configurações do Kodi o campo aceita mais; aqui a regra continua sendo 6 dígitos.
         new_pin = prompt_pin_dialog("Criar Senha Parental (até 6 dígitos):")
-        if not new_pin or not new_pin.isdigit():
-            notify_error("Controle Parental", "Criação de senha cancelada.")
+        if not new_pin or not new_pin.isdigit() or len(new_pin) > MAX_PIN_DIGITS:
+            notify_error("Controle Parental", "Use de 1 a 6 dígitos. Senha não cadastrada.")
             return False
 
         confirm_pin = prompt_pin_dialog("Confirme a nova Senha Parental:")
@@ -118,7 +120,8 @@ def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bo
     if not entered_pin:
         return False
 
-    if entered_pin == current_pin:
+    # Versões até a 1.2.1 cortavam em 6 dígitos a senha criada, sem avisar.
+    if current_pin in (entered_pin, entered_pin[:MAX_PIN_DIGITS]):
         return True
 
     notify_error("Controle Parental", "Senha incorreta!")

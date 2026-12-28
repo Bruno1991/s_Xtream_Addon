@@ -1,7 +1,7 @@
 """Publica uma versão do addon: valida, empacota, marca a tag e cria o Release.
 
 Fluxo (só rodar com OK do usuário):
-  1. roda os testes;
+  1. confere que tudo está na main do GitHub e roda os testes;
   2. roda o build (gera build/ e repo/);
   3. cria a tag vX.Y.Z (da versão de plugin.video.sxtream) e faz push;
   4. cria o GitHub Release vX.Y.Z com os zips de build/ e o repo/ zipado;
@@ -36,6 +36,17 @@ def run(cmd, **kw):
 
 def plugin_version():
     return ET.parse(PLUGIN).getroot().attrib["version"]
+
+
+def exigir_tudo_no_github():
+    """O que vai para o Release tem de ser exatamente o que está na main do GitHub."""
+    run(["git", "fetch", "origin", "main"])
+    pendente = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)
+    local, remoto = subprocess.check_output(
+        ["git", "rev-parse", "HEAD", "origin/main"], cwd=ROOT, text=True
+    ).split()
+    if pendente or local != remoto:
+        sys.exit("Faça o commit e o push de tudo na main antes de publicar.")
 
 
 def validar():
@@ -140,6 +151,8 @@ def main():
 
     version = plugin_version()
     print("== sXtream Kodi %s ==" % version)
+    if not args.so_build:
+        exigir_tudo_no_github()
     validar()
     build()
     if args.so_build:
