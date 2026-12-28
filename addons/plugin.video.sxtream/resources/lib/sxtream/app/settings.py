@@ -4,6 +4,7 @@ from __future__ import annotations
 
 _DEFAULTS = {
     "xtream_url": "",
+    "xtream_backup_servers": "",
     "xtream_username": "",
     "xtream_password": "",
     "tmdb_language": "",

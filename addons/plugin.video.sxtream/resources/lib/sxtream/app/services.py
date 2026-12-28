@@ -21,9 +21,12 @@ if TYPE_CHECKING:
     from sxtream_epg.models import EpgProgram
 
     from sxtream.app.lan_sync import Account
-    from sxtream.domain.live_channels import LiveCatalog
+    from sxtream.domain.live_channels import LiveCategory
     from sxtream.domain.models import MediaItem
     from sxtream.providers.tmdb.client import TmdbClient
+
+_ACTIVE_SERVER_KEY = "active_server"
+_ACTIVE_SERVER_TTL_S = 1800
 
 
 class AppContainer:
@@ -45,12 +48,25 @@ class AppContainer:
     @property
     def xtream(self) -> XtreamClient:
         if self._xtream_client is None:
+            backups = self.settings.get("xtream_backup_servers", "")
             self._xtream_client = XtreamClient(
                 host=self.settings.get("xtream_url", ""),
                 username=self.settings.get("xtream_username", ""),
                 password=self.settings.get("xtream_password", ""),
+                backup_servers=backups,
+                active_server=self._saved_active_server() if backups else "",
+                on_server_change=self._save_active_server,
             )
         return self._xtream_client
+
+    def _saved_active_server(self) -> str:
+        """Endereço reserva em uso; depois de um tempo o principal volta a ser tentado."""
+        saved_at, _, server = self.catalog.get_preference(_ACTIVE_SERVER_KEY).partition("|")
+        fresh = saved_at.isdigit() and 0 <= time.time() - int(saved_at) < _ACTIVE_SERVER_TTL_S
+        return server if fresh else ""
+
+    def _save_active_server(self, server: str) -> None:
+        self.catalog.set_preference(_ACTIVE_SERVER_KEY, f"{int(time.time())}|{server}")
 
     @property
     def database(self) -> Database:
@@ -248,16 +264,6 @@ class AppContainer:
             item_id: key_schedule.get(key, (None, None)) for item_id, key in item_to_key.items()
         }
 
-    def get_channel_epg(
-        self,
-        channel_name: str,
-        epg_id: str = "",
-    ) -> tuple[EpgProgram | None, EpgProgram | None]:
-        """Consulta Agora/Próximo apenas no cache local do módulo EPG."""
-        if self.settings.get("epg_enabled", "true").lower() == "false":
-            return (None, None)
-        return self.epg.get_now_next(epg_id=epg_id, channel_name=channel_name)
-
     def sync_epg(self, refresh_live_catalog: bool = False) -> dict[str, object]:
         """Sincroniza o guia oficial da Claro TV+ com fallback para XMLTV e Xtream API."""
         live_streams: object | None = None
@@ -286,37 +292,83 @@ class AppContainer:
 
         return {"channel_count": 0, "program_count": 0, "source": "Indisponível"}
 
-    def get_live_catalog(self) -> LiveCatalog:
-        from sxtream.domain.live_channels import build_live_catalog
+    def live_categories(self) -> list[LiveCategory]:
+        from sxtream.domain.live_channels import merge_live_categories
+        from sxtream.parental import is_restricted
 
-        channels = self.epg.list_channels()
-        if not channels:
-            with suppress(Exception):
-                self.epg.sync_claro()
-                channels = self.epg.list_channels()
-
-        return build_live_catalog(
-            channels,
-            self.catalog.get_all_media_items("live"),
+        return merge_live_categories(
+            self.catalog.get_categories("live"),
+            is_adult=lambda name: is_restricted(category_name=name),
         )
 
-    def choose_live_variant(self, channel_key: str) -> MediaItem:
+    def canonical_live_items(self, items: Sequence[MediaItem]) -> list[MediaItem]:
+        """Leva cada canal para a categoria exibida, herdando a qualidade da original."""
+        from sxtream.domain.live_channels import move_to_category
+
+        origins = {
+            member.category_id: (category.category_id, member.name)
+            for category in self.live_categories()
+            for member in category.members
+        }
+        return [
+            move_to_category(item, *origins[item.category_id])
+            if item.category_id in origins
+            else item
+            for item in items
+        ]
+
+    def live_items(self, category_id: str) -> list[MediaItem]:
+        """Canais salvos da categoria exibida, somando as que foram unidas a ela."""
+        member_ids = next(
+            (
+                [member.category_id for member in category.members]
+                for category in self.live_categories()
+                if category.category_id == category_id
+            ),
+            [category_id],
+        )
+        items = [
+            item
+            for member_id in member_ids
+            for item in self.catalog.get_media_items("live", member_id)
+        ]
+        return sorted(self.canonical_live_items(items), key=lambda item: item.name.casefold())
+
+    def live_variants(self, item_id: str) -> tuple[MediaItem, ...]:
+        """Todas as qualidades do canal a que ``item_id`` pertence."""
+        from sxtream.domain.live_channels import group_variants
+
+        item = self.catalog.get_media_item("live", item_id)
+        if item is None:
+            return ()
+        category_id = self.canonical_live_items([item])[0].category_id
+        for variants in group_variants(self.live_items(category_id)):
+            if any(variant.item_id == item_id for variant in variants):
+                return variants
+        return (item,)
+
+    def choose_live_variant(self, variants: Sequence[MediaItem]) -> MediaItem:
+        """Qualidade a tocar conforme os limites das configurações."""
         from sxtream.domain.live_channels import choose_live_variant
 
-        group = self.get_live_catalog().get_group(channel_key)
-        if group is None:
-            raise ValueError("Canal do EPG não encontrado no catálogo local")
         try:
             bandwidth_limit = float(self.settings.get("live_bandwidth_limit_mbps", "0") or 0)
         except (TypeError, ValueError):
             bandwidth_limit = 0.0
-        max_quality = self.settings.get("live_max_quality", "auto") or "auto"
         return choose_live_variant(
-            group.variants,
-            max_quality=max_quality,
-            bandwidth_limit_mbps=bandwidth_limit,
-            probe=lambda item: self.xtream.probe_stream("live", item.item_id, item.extension),
+            variants, self.settings.get("live_max_quality", "auto"), bandwidth_limit
         )
+
+    def toggle_favorite(self, section: str, item_id: str) -> bool:
+        """Favorita ou desfavorita; no ao vivo vale para o canal, em qualquer qualidade."""
+        if section == "live":
+            saved = set(self.catalog.get_favorite_ids("live"))
+            favorites = [v.item_id for v in self.live_variants(item_id) if v.item_id in saved]
+            if favorites:
+                for favorite_id in favorites:
+                    self.catalog.toggle_favorite("live", favorite_id)
+                return False
+        return self.catalog.toggle_favorite(section, item_id)
 
     def get_season_episodes_metadata(
         self,

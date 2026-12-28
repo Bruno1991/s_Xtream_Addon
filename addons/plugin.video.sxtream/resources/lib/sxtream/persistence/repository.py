@@ -208,6 +208,14 @@ class CatalogRepository:
             rows = connection.execute(sql, (media_type, category_id)).fetchall()
         return [self._media_item_from_row(row) for row in rows]
 
+    def get_media_item(self, media_type: str, item_id: str) -> MediaItem | None:
+        with self.db.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM media_items WHERE media_type = ? AND item_id = ?",
+                (media_type, item_id),
+            ).fetchone()
+        return self._media_item_from_row(row) if row else None
+
     def get_item_category_name(self, media_type: str, item_id: str) -> str:
         """Recupera o nome da categoria associada a um item do catálogo local."""
         if not media_type or not item_id:
@@ -475,78 +483,6 @@ class CatalogRepository:
                     self._write_episode_ref(connection, entry["item_id"], entry["episode"])
                 updated += 1
         return updated
-
-    def get_favorite_channel_keys(self) -> list[str]:
-        with self.db.connect() as connection:
-            rows = connection.execute(
-                "SELECT channel_key FROM live_channel_favorites ORDER BY created_at"
-            ).fetchall()
-        return [str(row["channel_key"]) for row in rows]
-
-    def add_channel_favorite(self, channel_key: str) -> None:
-        """Adiciona um canal lógico do EPG aos favoritos de modo idempotente."""
-        if not channel_key:
-            return
-        with self.db.connect() as connection:
-            connection.execute(
-                "INSERT OR IGNORE INTO live_channel_favorites(channel_key) VALUES (?)",
-                (channel_key,),
-            )
-
-    def remove_channel_favorite(self, channel_key: str) -> None:
-        """Remove um canal lógico do EPG dos favoritos de modo idempotente."""
-        if not channel_key:
-            return
-        with self.db.connect() as connection:
-            connection.execute(
-                "DELETE FROM live_channel_favorites WHERE channel_key = ?",
-                (channel_key,),
-            )
-
-    def toggle_channel_favorite(
-        self,
-        channel_key: str,
-        legacy_item_ids: Sequence[str] = (),
-    ) -> bool:
-        with self.db.connect() as connection:
-            exists = connection.execute(
-                "SELECT 1 FROM live_channel_favorites WHERE channel_key = ?",
-                (channel_key,),
-            ).fetchone()
-            legacy_exists = False
-            if legacy_item_ids:
-                placeholders = ",".join("?" for _item_id in legacy_item_ids)
-                legacy_exists = (
-                    connection.execute(
-                        f"""
-                        SELECT 1 FROM favorites
-                        WHERE media_type = 'live' AND item_id IN ({placeholders})
-                        LIMIT 1
-                        """,
-                        tuple(legacy_item_ids),
-                    ).fetchone()
-                    is not None
-                )
-            if exists or legacy_exists:
-                connection.execute(
-                    "DELETE FROM live_channel_favorites WHERE channel_key = ?",
-                    (channel_key,),
-                )
-                if legacy_item_ids:
-                    placeholders = ",".join("?" for _item_id in legacy_item_ids)
-                    connection.execute(
-                        f"""
-                        DELETE FROM favorites
-                        WHERE media_type = 'live' AND item_id IN ({placeholders})
-                        """,
-                        tuple(legacy_item_ids),
-                    )
-                return False
-            connection.execute(
-                "INSERT INTO live_channel_favorites(channel_key) VALUES (?)",
-                (channel_key,),
-            )
-            return True
 
     def clean_obsolete_categories(self, media_type: str, current_generation: int) -> int:
         """Remove categorias de gerações anteriores que não existem mais no servidor."""

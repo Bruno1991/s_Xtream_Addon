@@ -6,7 +6,6 @@ import gzip
 import io
 import json
 import ssl
-import time
 from urllib.error import HTTPError, URLError
 from urllib.request import (
     HTTPHandler,
@@ -157,38 +156,3 @@ class HttpClient:
                 return json.loads(fallback_text)
             except Exception:
                 raise RuntimeError(f"Resposta JSON inválida do servidor: {exc}") from exc
-
-    def probe_stream(
-        self,
-        url: str,
-        sample_bytes: int = 128 * 1024,
-        timeout: float = 4.0,
-    ) -> float | None:
-        """Mede uma amostra curta sem registrar a URL autenticada; retorna Mbps."""
-        if not str(url or "").startswith(("http://", "https://")):
-            return None
-        request = Request(
-            url,
-            headers={
-                "User-Agent": self.user_agent,
-                "Accept": "*/*",
-                "Range": f"bytes=0-{sample_bytes - 1}",
-                "Connection": "close",
-            },
-            method="GET",
-        )
-        started = time.monotonic()
-        received = 0
-        try:
-            with self._open(request, timeout=timeout) as response:
-                while received < sample_bytes:
-                    chunk = response.read(min(32 * 1024, sample_bytes - received))
-                    if not chunk:
-                        break
-                    received += len(chunk)
-        except (HTTPError, URLError, TimeoutError, OSError, TypeError, ValueError):
-            return None
-        elapsed = max(time.monotonic() - started, 0.001)
-        if received < 188:
-            return None
-        return (received * 8) / elapsed / 1_000_000

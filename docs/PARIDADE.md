@@ -4,7 +4,7 @@ Meta de produto: o add-on do Kodi (`s_Xtream_Addon`) e o app Android
 (`../s_Xtream_App`) devem oferecer **as mesmas funcionalidades**, cada um com as
 particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 
-> Levantada no código em 28/12/2026 (add-on 1.2.1, app 1.2.3); não é validação em
+> Levantada no código em 28/12/2026 (add-on 1.3.0, app 1.2.3); não é validação em
 > aparelho. Legenda: ✅ existe · 🟡 parcial · ⬜ não existe.
 
 ## Matriz de funcionalidades
@@ -12,9 +12,9 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Funcionalidade | Kodi | App | Observação |
 |---|---|---|---|
 | Login Xtream | ✅ | ✅ | app também entra por CPF/CNPJ e QR (DezPila) |
-| Servidores reserva (multi-DNS) | ⬜ | ✅ | |
+| Servidores reserva (multi-DNS) | ✅ | ✅ | |
 | Ao Vivo, Filmes e Séries por categoria | ✅ | ✅ | |
-| Categorias ao vivo unificadas por qualidade | ⬜ | ✅ | |
+| Categorias ao vivo unificadas por qualidade | ✅ | ✅ | add-on também junta as qualidades de cada canal em um card |
 | Busca | ✅ | ✅ | add-on busca por seção; app busca em tudo |
 | Favoritos | ✅ | ✅ | no app, por perfil |
 | Continuar de onde parou | ✅ | ✅ | |
@@ -23,7 +23,7 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 | Metadados TMDB | ✅ | ⬜ | |
 | PIN para conteúdo adulto | ✅ | ✅ | |
 | Escolher categorias a bloquear | ⬜ | 🟡 | app tem a regra, falta a tela; add-on bloqueia só por palavra-chave |
-| Limite de qualidade/banda ao vivo | 🟡 | ⬜ | add-on tem o ajuste, mas só vale em `play_channel`, que nenhum menu usa |
+| Limite de qualidade/banda ao vivo | ✅ | ⬜ | no add-on, "Automática" vai até Full HD |
 | Catálogo salvo no aparelho | ✅ | ✅ | |
 | Sincronização na rede local, inclusive add-on ↔ app | ✅ | ✅ | detalhes abaixo |
 | Atualização automática | ✅ | ✅ | repositório Kodi / manifesto assinado |

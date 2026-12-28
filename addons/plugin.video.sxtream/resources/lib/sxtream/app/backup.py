@@ -22,16 +22,6 @@ def build_export_payload(app: AppContainer) -> dict[str, Any]:
         for scope in SCOPES
         for item_id in app.catalog.get_favorite_ids(scope)
     ]
-    entities += [
-        {
-            "entity": "channel_favorite",
-            "scope": "live_channel",
-            "key": channel_key,
-            "updated_at": now_iso,
-        }
-        for channel_key in app.catalog.get_favorite_channel_keys()
-        if channel_key
-    ]
     return {
         "protocol_version": FORMAT_VERSION,
         "addon_id": ADDON_ID,
@@ -55,8 +45,5 @@ def apply_import_payload(app: AppContainer, payload: Any) -> int:
         with suppress(Exception):
             if kind == "favorite" and scope in SCOPES:
                 app.catalog.add_favorite(scope, key)
-                applied += 1
-            elif kind == "channel_favorite" and scope == "live_channel":
-                app.catalog.add_channel_favorite(key)
                 applied += 1
     return applied

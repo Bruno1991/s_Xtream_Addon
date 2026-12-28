@@ -13,6 +13,16 @@
             <heading>30012</heading>
           </control>
         </setting>
+        <setting id="xtream_backup_servers" type="string" label="30016" help="30017">
+          <level>0</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string">
+            <heading>30016</heading>
+          </control>
+        </setting>
         <setting id="xtream_username" type="string" label="30014" help="">
           <level>0</level>
           <default></default>

@@ -3,6 +3,22 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] — não publicada
+
+### Adicionado
+- **Servidores reserva**: outros endereços do mesmo provedor nas configurações; o add-on
+  troca sozinho quando o principal falha e volta a tentá-lo depois de 30 minutos.
+- **Um card por canal**: "ESPN FHD", "ESPN HD" e "ESPN SD" viram um só. "Escolher
+  qualidade" no menu do canal toca uma transmissão específica.
+- Categorias ao vivo que só diferem na qualidade ou no prefixo ficam unidas, como no app.
+
+### Alterado
+- O limite de qualidade e de banda passa a valer; "Automática" vai até Full HD.
+- Favoritar vale para o canal em qualquer qualidade; os favoritos mostram a qualidade.
+
+### Removido
+- Agrupamento antigo pelo guia (nenhum menu usava), que juntaria afiliadas diferentes.
+
 ## [1.2.1] — 2026-12-28
 
 ### Corrigido

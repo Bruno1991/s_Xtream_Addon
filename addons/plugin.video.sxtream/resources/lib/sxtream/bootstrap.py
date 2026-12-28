@@ -177,6 +177,7 @@ def _render_media_items(
     section: str,
     items: Sequence[MediaItem],
     fanart: str,
+    grouped: bool = True,
 ) -> None:
     """Renderiza cards padronizados de canais, filmes ou séries (Categorias, Busca e Favoritos)."""
     from sxtream.ui.directory import add_folder
@@ -184,16 +185,9 @@ def _render_media_items(
     if not items:
         return
 
-    epg_schedule = (
-        app.get_items_epg_schedule(items)
-        if (section == "live" and hasattr(app, "get_items_epg_schedule"))
-        else {}
-    )
-    clean_channel_title = None
     if section == "live":
-        from sxtream_epg.normalizer import clean_channel_title as _clean_channel_title
-
-        clean_channel_title = _clean_channel_title
+        _render_live_channels(request, app, items, fanart, grouped=grouped)
+        return
 
     for item in items:
         icon_url = _item_icon(section, item.icon)
@@ -228,7 +222,7 @@ def _render_media_items(
                 plot=item.plot,
                 media_type="tvshow",
             )
-        elif section == "vod":
+        else:
             url = request.url(
                 action="play",
                 section=section,
@@ -249,42 +243,64 @@ def _render_media_items(
                 plot=item.plot,
                 media_type="movie",
             )
-        else:
-            display_title = clean_channel_title(item.name) if clean_channel_title else item.name
-            now_prog, next_prog = (
-                epg_schedule[item.item_id]
-                if item.item_id in epg_schedule
-                else app.get_channel_epg(item.name, epg_id=item.epg_id)
-            )
-            plot, label2, epg_props = _format_epg_card(
-                display_title,
-                item.plot,
-                now_prog,
-                next_prog,
-            )
-            url = request.url(
+
+
+def _render_live_channels(
+    request: Request,
+    app: AppContainer,
+    items: Sequence[MediaItem],
+    fanart: str,
+    grouped: bool,
+) -> None:
+    """Um card por canal, já na qualidade escolhida; sem agrupar, um por transmissão."""
+    from sxtream.domain.live_channels import display_name, group_variants
+    from sxtream.ui.directory import add_folder
+
+    items = app.canonical_live_items(items)
+    epg_schedule = app.get_items_epg_schedule(items)
+    channels = group_variants(items) if grouped else [(item,) for item in items]
+    for variants in channels:
+        item = app.choose_live_variant(variants)
+        title = item.name if grouped else display_name(item)
+        icon_url = _item_icon("live", item.icon)
+        fav_action = request.url(action="toggle_fav", section="live", stream_id=item.item_id)
+        context_menu = [("Adicionar/Remover Favoritos", f"RunPlugin({fav_action})")]
+        if len(variants) > 1:
+            quality_action = request.url(action="choose_quality", stream_id=item.item_id)
+            context_menu.insert(0, ("Escolher qualidade", f"RunPlugin({quality_action})"))
+        # O painel às vezes só liga o guia a uma das qualidades.
+        candidates = (item, *variants)
+        now_prog, next_prog = next(
+            (
+                epg_schedule[variant.item_id]
+                for variant in candidates
+                if any(epg_schedule.get(variant.item_id, ()))
+            ),
+            (None, None),
+        )
+        plot, label2, epg_props = _format_epg_card(title, item.plot, now_prog, next_prog)
+        add_folder(
+            request.handle,
+            title,
+            request.url(
                 action="play",
-                section=section,
+                section="live",
                 stream_id=item.item_id,
                 extension=item.extension,
                 title=item.name,
-            )
-            add_folder(
-                request.handle,
-                display_title,
-                url,
-                icon=icon_url,
-                clearlogo=icon_url,
-                landscape=icon_url,
-                fanart=item.fanart or fanart,
-                is_folder=False,
-                is_playable=True,
-                context_menu=context_menu,
-                plot=plot,
-                media_type="video",
-                label2=label2,
-                properties=epg_props,
-            )
+            ),
+            icon=icon_url,
+            clearlogo=icon_url,
+            landscape=icon_url,
+            fanart=item.fanart or fanart,
+            is_folder=False,
+            is_playable=True,
+            context_menu=context_menu,
+            plot=plot,
+            media_type="video",
+            label2=label2,
+            properties=epg_props,
+        )
 
 
 def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
@@ -337,7 +353,7 @@ def _show_section(request: Request, app: AppContainer, section: str, fanart: str
         )
 
     ensure_categories_loaded(app, section)
-    categories = app.catalog.get_categories(section)
+    categories = app.live_categories() if section == "live" else app.catalog.get_categories(section)
     folder_icon = _icon("common", "folder.png")
     for cat in categories:
         add_folder(
@@ -383,8 +399,15 @@ def _show_category(
             finish_directory(request.handle, content=content_type, view_mode=view_mode)
             return
 
-    ensure_streams_loaded(app, section, category_id)
-    items = app.catalog.get_media_items(section, category_id)
+    if section == "live":
+        for category in app.live_categories():
+            if category.category_id == category_id:
+                for member in category.members:
+                    ensure_streams_loaded(app, section, member.category_id)
+        items = app.live_items(category_id)
+    else:
+        ensure_streams_loaded(app, section, category_id)
+        items = app.catalog.get_media_items(section, category_id)
 
     if not items:
         add_folder(
@@ -625,7 +648,7 @@ def _show_favorites(request: Request, app: AppContainer, section: str, fanart: s
     init_directory(request.handle, content_type)
 
     items = app.catalog.get_favorites(section)
-    _render_media_items(request, app, section, items, fanart)
+    _render_media_items(request, app, section, items, fanart, grouped=False)
     finish_directory(request.handle, content=content_type, view_mode=view_mode)
 
 
@@ -656,6 +679,7 @@ def _play_item(
             return
 
     try:
+        app.xtream.ensure_reachable()
         url = app.xtream.stream_url(section, stream_id, extension)
     except Exception as exc:
         notify_error("sXtream", f"Não foi possível reproduzir: {sanitize_error_message(exc)}")
@@ -678,42 +702,24 @@ def _play_item(
     play_video(request.handle, app, section, stream_id, url)
 
 
-def _play_live_channel(
-    request: Request,
-    app: AppContainer,
-    channel_key: str,
-    title: str,
-) -> None:
-    import xbmcaddon
-    from sxtream_core.notifications import notify_error, sanitize_error_message
+def _choose_quality(request: Request, app: AppContainer, stream_id: str) -> None:
+    """Menu do canal: toca uma qualidade específica, ignorando o limite das configurações."""
+    import xbmcgui
 
-    from sxtream.domain.live_channels import variant_quality
+    from sxtream.domain.live_channels import display_name
 
-    if is_restricted(name=title):
-        addon = xbmcaddon.Addon()
-        if not verify_parental_pin(addon, reason=title or "Conteúdo Restrito"):
-            _fail_playable(request.handle)
-            return
-
-    try:
-        variant = app.choose_live_variant(channel_key)
-        _rank, quality_label = variant_quality(variant)
-        url = app.xtream.stream_url("live", variant.item_id, variant.extension)
-    except Exception as exc:
-        notify_error("sXtream", f"Canal indisponível: {sanitize_error_message(exc)}")
-        _fail_playable(request.handle)
+    variants = app.live_variants(stream_id)
+    if not variants:
         return
-
-    from sxtream.ui.player import play_video
-
-    play_video(
-        request.handle,
-        app,
-        "live",
-        variant.item_id,
-        url,
-        video_quality=quality_label,
-    )
+    names = [display_name(item) for item in variants]
+    labels = [
+        f"{name} (opção {names[: index + 1].count(name)})" if names.count(name) > 1 else name
+        for index, name in enumerate(names)
+    ]
+    choice = xbmcgui.Dialog().select("Escolher qualidade", labels)
+    if choice >= 0:
+        item = variants[choice]
+        _play_item(request, app, "live", item.item_id, item.extension, title=item.name)
 
 
 def run(argv: list[str]) -> None:
@@ -777,11 +783,10 @@ def run(argv: list[str]) -> None:
             _play_item(request, app, section, stream_id, extension, title=title)
             return
 
-    if request.action == "play_channel":
-        channel_key = request.params.get("channel_key", "")
-        title = request.params.get("title", "Canal")
-        if channel_key:
-            _play_live_channel(request, app, channel_key, title)
+    if request.action == "choose_quality":
+        stream_id = request.params.get("stream_id", "")
+        if stream_id:
+            _choose_quality(request, app, stream_id)
             return
 
     if request.action in {"settings", "open_settings"}:
@@ -832,25 +837,8 @@ def run(argv: list[str]) -> None:
 
             from sxtream.service import notify_data_changed
 
-            added = app.catalog.toggle_favorite(section, stream_id)
+            added = app.toggle_favorite(section, stream_id)
             notify_data_changed()
-            notify_success(
-                "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
-            )
-            xbmc.executebuiltin("Container.Refresh")
-            return
-
-    if request.action == "toggle_channel_fav":
-        channel_key = request.params.get("channel_key", "")
-        if channel_key:
-            import xbmc
-            from sxtream_core.notifications import notify_success
-
-            group = app.get_live_catalog().get_group(channel_key)
-            legacy_item_ids = (
-                tuple(variant.item_id for variant in group.variants) if group is not None else ()
-            )
-            added = app.catalog.toggle_channel_favorite(channel_key, legacy_item_ids)
             notify_success(
                 "sXtream", "Adicionado aos Favoritos" if added else "Removido dos Favoritos"
             )

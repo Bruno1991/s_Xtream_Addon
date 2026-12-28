@@ -63,6 +63,14 @@ msgctxt "#30015"
 msgid "Senha"
 msgstr "Senha"
 
+msgctxt "#30016"
+msgid "Servidores reserva (opcional)"
+msgstr "Servidores reserva (opcional)"
+
+msgctxt "#30017"
+msgid "Outros endereços do mesmo provedor, separados por vírgula. Usados sozinhos quando o principal falha"
+msgstr "Outros endereços do mesmo provedor, separados por vírgula. Usados sozinhos quando o principal falha"
+
 msgctxt "#30020"
 msgid "Metadados"
 msgstr "Metadados"
@@ -172,8 +180,8 @@ msgid "Qualidade máxima automática"
 msgstr "Qualidade máxima automática"
 
 msgctxt "#30062"
-msgid "Limita a resolução escolhida entre as variantes internas do canal"
-msgstr "Limita a resolução escolhida entre as variantes internas do canal"
+msgid "Limita a qualidade dos canais ao vivo. Automática vai até Full HD; outras qualidades ficam no menu do canal"
+msgstr "Limita a qualidade dos canais ao vivo. Automática vai até Full HD; outras qualidades ficam no menu do canal"
 
 msgctxt "#30063"
 msgid "Automática"

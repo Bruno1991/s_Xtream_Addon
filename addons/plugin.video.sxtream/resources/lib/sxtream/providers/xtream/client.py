@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+import socket
+from typing import Any, Callable
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from sxtream.infrastructure.http import HttpClient
+
+_CONNECT_TIMEOUT_S = 4.0
+
+
+def _accepts_connection(server: str) -> bool:
+    """Só abre a conexão TCP: não gasta uma das conexões de vídeo da conta."""
+    try:
+        parts = urlsplit(server)
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        with socket.create_connection((parts.hostname or "", port), timeout=_CONNECT_TIMEOUT_S):
+            return True
+    except (OSError, ValueError):
+        return False
 
 
 class XtreamClient:
@@ -17,9 +33,16 @@ class XtreamClient:
         username: str,
         password: str,
         http: HttpClient | None = None,
+        backup_servers: str = "",
+        active_server: str = "",
+        on_server_change: Callable[[str], None] | None = None,
     ) -> None:
-        self.raw_host = host
-        self.host = self._normalize_host(host) if host.strip() else ""
+        primary = self._normalize_host(host)
+        backups = map(self._normalize_host, re.split(r"[,;\s]+", backup_servers))
+        self.servers = tuple(dict.fromkeys(s for s in (primary, *backups) if s)) if primary else ()
+        # Endereço em uso: o último que respondeu, se ainda estiver na lista.
+        self.host = active_server if active_server in self.servers else primary
+        self._on_server_change = on_server_change
         self.username = username.strip()
         self.password = password.strip()
         # O painel Xtream costuma usar certificado autoassinado: só este cliente
@@ -58,10 +81,39 @@ class XtreamClient:
             "action": action,
             **{key: str(value) for key, value in params.items() if value is not None},
         }
-        return self.http.get_json(
-            f"{self.host}/player_api.php?{urlencode(query)}",
-            timeout=request_timeout,
-        )
+        path = f"player_api.php?{urlencode(query)}"
+        error: RuntimeError | None = None
+        for server in self._servers_to_try():
+            if len(self.servers) > 1 and not _accepts_connection(server):
+                continue
+            try:
+                data = self.http.get_json(f"{server}/{path}", timeout=request_timeout)
+            except RuntimeError as exc:
+                cause = exc.__cause__
+                if isinstance(cause, HTTPError) and cause.code in {401, 403}:
+                    raise  # conta recusada: outro endereço do mesmo painel não muda isso
+                error = exc
+                continue
+            self._use_server(server)
+            return data
+        raise error or RuntimeError("Nenhum servidor Xtream respondeu")
+
+    def _servers_to_try(self) -> list[str]:
+        return [self.host, *(server for server in self.servers if server != self.host)]
+
+    def _use_server(self, server: str) -> None:
+        if server != self.host:
+            self.host = server
+            if self._on_server_change is not None:
+                self._on_server_change(server)
+
+    def ensure_reachable(self) -> None:
+        """Antes de reproduzir: troca para um reserva se o endereço em uso não responde."""
+        if len(self.servers) > 1:
+            for server in self._servers_to_try():
+                if _accepts_connection(server):
+                    self._use_server(server)
+                    return
 
     def get_series_info(self, series_id: str) -> dict[str, Any]:
         """Obtém temporadas e episódios de uma série, com `info` sempre como dict.
@@ -97,7 +149,3 @@ class XtreamClient:
         root = roots.get(media_type, "live")
         ext = extension.lstrip(".") or ("ts" if media_type == "live" else "mp4")
         return f"{self.host}/{root}/{self.username}/{self.password}/{stream_id}.{ext}"
-
-    def probe_stream(self, media_type: str, stream_id: str, extension: str = "") -> float | None:
-        """Sonda somente a variante solicitada e nunca expõe sua URL autenticada."""
-        return self.http.probe_stream(self.stream_url(media_type, stream_id, extension))

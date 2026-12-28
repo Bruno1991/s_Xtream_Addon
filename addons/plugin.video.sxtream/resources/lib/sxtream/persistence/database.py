@@ -60,11 +60,6 @@ CREATE TABLE IF NOT EXISTS favorite_removals (
     PRIMARY KEY (media_type, item_id)
 );
 
-CREATE TABLE IF NOT EXISTS live_channel_favorites (
-    channel_key TEXT PRIMARY KEY,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS catalog_sync_state (
     media_type TEXT PRIMARY KEY,
     generation_id INTEGER NOT NULL,

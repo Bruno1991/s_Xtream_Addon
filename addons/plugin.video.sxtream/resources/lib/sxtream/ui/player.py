@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 from typing import TYPE_CHECKING, Any
 
 import xbmc
@@ -72,33 +71,10 @@ def play_video(
     media_type: str,
     item_id: str,
     url: str,
-    video_quality: str = "",
 ) -> None:
     """Resolve a URL de reprodução para o Kodi, encerrando o carregamento imediatamente."""
     listitem = xbmcgui.ListItem(path=url, offscreen=True)
     listitem.setProperty("IsPlayable", "true")
-    if video_quality:
-        dimensions = {
-            "4K": (3840, 2160),
-            "FHD": (1920, 1080),
-            "HD": (1280, 720),
-            "SD": (720, 480),
-        }.get(video_quality)
-        listitem.setProperty("sXtream.Quality", video_quality)
-        if dimensions:
-            try:
-                stream = xbmc.VideoStreamDetail(*dimensions, aspect=16 / 9)
-                listitem.getVideoInfoTag().addVideoStream(stream)
-            except Exception:
-                with contextlib.suppress(Exception):
-                    listitem.addStreamInfo(
-                        "video",
-                        {
-                            "width": dimensions[0],
-                            "height": dimensions[1],
-                            "aspect": 16 / 9,
-                        },
-                    )
 
     # Retomada de onde parou (Resume Point)
     resume = app.catalog.get_playback_progress(media_type, item_id)
