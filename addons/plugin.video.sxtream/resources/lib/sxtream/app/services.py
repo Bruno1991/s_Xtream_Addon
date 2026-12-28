@@ -190,7 +190,7 @@ class AppContainer:
 
         if self.settings.get("lan_sync_enabled") == "false" or not self.xtream.is_configured:
             return None
-        return Account(self.xtream.host, self.xtream.username, self.xtream.password)
+        return Account(self.xtream.username, self.xtream.password)
 
     @property
     def device_id(self) -> str:

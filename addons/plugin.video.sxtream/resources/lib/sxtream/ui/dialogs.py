@@ -139,7 +139,7 @@ def show_sync_dialog(app: AppContainer) -> None:
                     "Nenhum outro aparelho com a mesma conta foi encontrado.\n\n"
                     f"Seu IP Local: {_get_local_ip()}\n"
                     "Deixe o app sXtream aberto na tela (ou o Kodi ligado) no outro aparelho, "
-                    "na mesma rede e com o mesmo servidor, usuário e senha.",
+                    "na mesma rede, com o mesmo usuário e senha e a versão mais recente.",
                 )
         except Exception as exc:
             notify_error("sXtream", f"Erro na sincronização LAN: {sanitize_error_message(exc)}")

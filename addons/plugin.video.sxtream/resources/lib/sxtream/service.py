@@ -6,7 +6,6 @@ Fica fora do plugin porque uma thread presa a ele impede o Kodi de encerrar.
 from __future__ import annotations
 
 import time
-from contextlib import suppress
 
 import xbmc
 
@@ -40,6 +39,21 @@ class _Monitor(xbmc.Monitor):
             self.data_changed = True
 
 
+def _log(message: str, level: int = xbmc.LOGINFO) -> None:
+    xbmc.log(f"[sXtream][LAN] {message}", level)
+
+
+def _sync(app: AppContainer) -> None:
+    """Sincroniza e deixa o resultado no log, sem nenhum dado da conta."""
+    try:
+        result = app.sync_lan()
+    except Exception as exc:
+        _log(f"sincronização falhou: {type(exc).__name__}", xbmc.LOGWARNING)
+        return
+    counts = ", ".join(f"{key}={value}" for key, value in result.items())
+    _log(f"sincronização concluída: {counts}")
+
+
 def _start_server(app: AppContainer) -> LanSyncServer | None:
     account = app.lan_account
     if account is None:
@@ -48,8 +62,9 @@ def _start_server(app: AppContainer) -> LanSyncServer | None:
     try:
         server.start()
     except OSError:
-        xbmc.log("[sXtream][LAN] porta de sincronização indisponível", xbmc.LOGWARNING)
+        _log("porta de sincronização indisponível", xbmc.LOGWARNING)
         return None
+    _log("aguardando outros aparelhos na rede local")
     return server
 
 
@@ -70,6 +85,9 @@ def run() -> None:
                     app = AppContainer(settings)
                     server = _start_server(app)
                     next_sync = time.monotonic() + CHANGE_SYNC_DELAY_S
+            if server is not None and server.saw_other_account:
+                server.saw_other_account = False
+                _log("um aparelho procurou com outra conta ou com versão antiga do sXtream")
             if monitor.data_changed:
                 monitor.data_changed = False
                 next_sync = time.monotonic() + CHANGE_SYNC_DELAY_S
@@ -78,8 +96,7 @@ def run() -> None:
                 continue
             next_sync = time.monotonic() + SYNC_INTERVAL_S
             if app.lan_account is not None and app.settings["lan_sync_auto"] != "false":
-                with suppress(Exception):
-                    app.sync_lan()
+                _sync(app)
     finally:
         if server is not None:
             server.stop()

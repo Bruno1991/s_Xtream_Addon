@@ -1,11 +1,11 @@
-"""Sincronização na rede local com o app sXtream e com outros Kodi (protocolo v2 do app).
+"""Sincronização na rede local com o app sXtream e com outros Kodi (protocolo v3 do app).
 
 Espelho de ``core/sync-lan/LanSyncEngine.kt`` e ``core/sync-model/SyncCrypto.kt``:
 
-- descoberta por UDP: ``SXSYNC2|aparelho|marca|porta`` e resposta ``SXSYNC2_ACK|...``;
+- descoberta por UDP: ``SXSYNC3|aparelho|marca|porta`` e resposta ``SXSYNC3_ACK|...``;
 - troca por TCP: tamanho (4 bytes) + AES-256-GCM, nos dois sentidos;
-- chave e marca saem da conta Xtream, então só aparelhos da mesma conta se falam e a
-  credencial nunca trafega.
+- chave e marca saem do usuário e da senha, então só aparelhos da mesma conta se falam e a
+  credencial nunca trafega. O servidor fica de fora: o mesmo painel atende por vários endereços.
 
 Mudou o protocolo em um lado, mude no outro: ``tests/test_lan_sync.py`` e
 ``KodiInteropTest.kt`` usam o mesmo vetor.
@@ -17,7 +17,6 @@ import hashlib
 import hmac
 import json
 import os
-import re
 import select
 import socket
 import struct
@@ -26,22 +25,19 @@ import time
 import uuid
 from contextlib import suppress
 from typing import Any, Callable, Dict, NamedTuple
-from urllib.parse import urlsplit
 
 from sxtream.infrastructure.aes_gcm import AesGcm
 
 DISCOVERY_PORT = 48621
 MAX_PAYLOAD_BYTES = 1024 * 1024
-_PROBE = "SXSYNC2"
-_ACK = "SXSYNC2_ACK"
+_PROBE = "SXSYNC3"
+_ACK = "SXSYNC3_ACK"
 _PBKDF2_ITERATIONS = 210_000
-_KNOWN_ENDPOINTS = re.compile(r"/(?:player_api|get|xmltv|panel_api)\.php$", re.IGNORECASE)
 
 Snapshot = Dict[str, Any]
 
 
 class Account(NamedTuple):
-    server: str
     username: str
     password: str
 
@@ -59,22 +55,6 @@ class Secret(NamedTuple):
     tag: str
 
 
-def normalize_server(url: str) -> str:
-    """Mesma normalização do app (``normalizeServerUrl``): a chave depende dela."""
-    raw = url.strip()
-    if not raw:
-        return ""
-    parts = urlsplit(raw if "://" in raw else "http://" + raw)
-    scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
-    if scheme not in {"http", "https"} or not host:
-        return ""
-    if ":" in host:
-        host = f"[{host}]"
-    default_port = 80 if scheme == "http" else 443
-    port = f":{parts.port}" if parts.port and parts.port != default_port else ""
-    return f"{scheme}://{host}{port}{_KNOWN_ENDPOINTS.sub('', parts.path).rstrip('/')}"
-
-
 _secret_lock = threading.Lock()
 _secret_cache: dict[Account, Secret] = {}
 
@@ -84,15 +64,14 @@ def derive_secret(account: Account) -> Secret:
     with _secret_lock:
         secret = _secret_cache.get(account)
         if secret is None:
-            server = normalize_server(account.server).lower()
             user = account.username.strip()
             key = hashlib.pbkdf2_hmac(
                 "sha256",
-                f"{server}|{user}|{account.password}".encode(),
-                f"sxtream-lan-key-v2|{server}|{user}".encode(),
+                f"{user}|{account.password}".encode(),
+                f"sxtream-lan-key-v3|{user}".encode(),
                 _PBKDF2_ITERATIONS,
             )
-            tag = hmac.new(key, b"sxtream-lan-tag-v2", hashlib.sha256).hexdigest()[:16]
+            tag = hmac.new(key, b"sxtream-lan-tag-v3", hashlib.sha256).hexdigest()[:16]
             secret = Secret(AesGcm(key), tag)
             _secret_cache.clear()
             _secret_cache[account] = secret
@@ -266,6 +245,8 @@ class LanSyncServer:
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
         self.tcp_port = 0
+        # Outro aparelho procurou, mas com outra conta ou versão antiga: só para diagnóstico.
+        self.saw_other_account = False
 
     def start(self) -> None:
         tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -313,9 +294,13 @@ class LanSyncServer:
             return
         kind, peer_id, tag, _port = message
         same_account = hmac.compare_digest(tag.encode(), secret.tag.encode())
-        if kind == _PROBE and peer_id != self._device_id and same_account:
-            reply = f"{_ACK}|{self._device_id}|{secret.tag}|{self.tcp_port}"
-            udp.sendto(reply.encode(), origin)
+        if peer_id == self._device_id:
+            return
+        if kind != _PROBE or not same_account:
+            self.saw_other_account = True
+            return
+        reply = f"{_ACK}|{self._device_id}|{secret.tag}|{self.tcp_port}"
+        udp.sendto(reply.encode(), origin)
 
     def _answer_exchange(self, client: socket.socket, secret: Secret) -> None:
         remote = _receive(client, secret, timeout=5)

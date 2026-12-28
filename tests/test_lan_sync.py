@@ -8,18 +8,19 @@ import unittest
 import conftest_paths  # noqa: F401
 from sxtream.app import lan_sync
 from sxtream.app.lan_sync import Account, LanSyncServer
+from sxtream.app.services import AppContainer
 from sxtream.app.sync_state import apply_snapshot, build_snapshot
 from sxtream.domain.models import MediaItem
 from sxtream.infrastructure.aes_gcm import AesGcm
 from sxtream.persistence.database import Database
 from sxtream.persistence.repository import CatalogRepository
 
-CONTA = Account("http://painel.exemplo:8080", "bruno", "segredo123")
+CONTA = Account("bruno", "segredo123")
 # Mesmo vetor do KodiInteropTest.kt, no app.
-MARCA = "62fdb8104b9dd253"
+MARCA = "5d47b0a4a323fc4f"
 CIFRADO = (
-    "0c16389ae2c8e2873ae03c37f635350709cfafd05e8777c9306efc5c37232184a5c90ed335ab9f6b"
-    "41272b30d4f76c21b991e51a75895790f44637462be78bc8"
+    "5f091fa11b95910eb708e9dfd955fb25cd34af499649efcfcf6065208606af5369fe47ac7ba8f3a4"
+    "78cc982f531de8a103b53fea2f2d3e0d880a581fc583de3e"
 )
 T0 = 1_798_000_000_000
 
@@ -56,16 +57,18 @@ class ProtocoloTest(unittest.TestCase):
         texto = segredo.cipher.decrypt(bytes.fromhex(CIFRADO), MARCA.encode())
         self.assertEqual(texto.decode(), '{"origem":"kodi","título":"Ação"}')
 
-    def test_normaliza_servidor_como_o_app(self):
-        casos = {
-            "Painel.Exemplo:8080/": "http://painel.exemplo:8080",
-            "http://painel.exemplo:80": "http://painel.exemplo",
-            "https://painel.exemplo:443/player_api.php": "https://painel.exemplo",
-            "http://painel.exemplo/caminho/get.php?username=a": "http://painel.exemplo/caminho",
-            "": "",
-        }
-        for entrada, esperado in casos.items():
-            self.assertEqual(lan_sync.normalize_server(entrada), esperado)
+    def test_endereco_diferente_do_mesmo_painel_e_a_mesma_conta(self):
+        def conta(servidor):
+            return AppContainer(
+                {
+                    "xtream_url": servidor,
+                    "xtream_username": "bruno",
+                    "xtream_password": "segredo123",
+                }
+            ).lan_account
+
+        self.assertEqual(conta("http://dns1.exemplo:8080"), conta("https://dns2.exemplo"))
+        self.assertEqual(conta("http://dns1.exemplo:8080"), CONTA)
 
 
 class Aparelho:
@@ -199,7 +202,9 @@ class RedeTest(unittest.TestCase):
 
     def test_outra_conta_nao_enxerga_nem_troca(self):
         outra = CONTA._replace(password="errada")
+        self.assertFalse(self.servidor.saw_other_account)
         self.assertEqual(self.sincronizar(outra)["peers_found"], 0)
+        self.assertTrue(self.servidor.saw_other_account)
         segredo = lan_sync.derive_secret(outra)
         with self.assertRaises(OSError):
             lan_sync.exchange("127.0.0.1", self.servidor.tcp_port, segredo, self.b.dados())

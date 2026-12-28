@@ -65,7 +65,7 @@ class ServicoTest(unittest.TestCase):
     def test_servidor_real_encerra_a_thread(self):
         from sxtream.app.lan_sync import Account, LanSyncServer
 
-        servidor = LanSyncServer(Account("http://a", "b", "c"), "x", dict, lambda _d: {}, port=0)
+        servidor = LanSyncServer(Account("b", "c"), "x", dict, lambda _d: {}, port=0)
         servidor.start()
         servidor.stop()
         self.assertNotIn("sXtream-LanSync", [t.name for t in threading.enumerate()])

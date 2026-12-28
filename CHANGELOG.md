@@ -3,6 +3,16 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] — 2026-12-28
+
+### Corrigido
+- Sincronização não encontrava o outro aparelho quando a mesma conta era usada por
+  endereços (DNS) diferentes. Agora valem só usuário e senha. **Exige o app 1.2.3** e a
+  1.2.1 em todos os Kodi.
+
+### Adicionado
+- O log do Kodi mostra o resultado de cada sincronização, sem dados da conta.
+
 ## [1.2.0] — 2026-12-28
 
 ### Adicionado

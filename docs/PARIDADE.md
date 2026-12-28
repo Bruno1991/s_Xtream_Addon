@@ -33,7 +33,7 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 ## Sincronização add-on ↔ app
 
 Os dois usam o mesmo protocolo (v2): descoberta por UDP 48621 e troca por TCP com
-AES-256-GCM. A chave sai de servidor + usuário + senha, então só aparelhos da mesma
+AES-256-GCM. A chave sai de usuário + senha, então só aparelhos da mesma
 conta se enxergam. No add-on: `app/lan_sync.py`, `app/sync_state.py` e
 `infrastructure/aes_gcm.py`; no app: `core/sync-lan` e `core/sync-model`.
 
@@ -41,11 +41,11 @@ conta se enxergam. No add-on: `app/lan_sync.py`, `app/sync_state.py` e
 |---|---|
 | Favoritos (ao vivo, filmes, séries) | nos dois sentidos |
 | Progresso de filmes e episódios | nos dois sentidos; vale o mais recente |
-| Remoção de favorito | exige app **posterior** à 1.2.1; com a 1.2.1 cada lado mantém a sua lista |
+| Remoção de favorito | nos dois sentidos; vale o mais recente |
 | Perfis | o add-on não tem perfis: troca só com o **perfil principal** do app |
 
 Limites:
 - o app só responde com a tela aberta; o Kodi, enquanto estiver ligado;
-- servidor, usuário e senha precisam ser os mesmos: o mesmo painel por outro endereço
-  (DNS reserva) conta como outra conta;
+- usuário e senha precisam ser os mesmos; o endereço do painel (DNS) pode ser outro;
+- protocolo v3: só add-on 1.2.1+ com app 1.2.3+ (versões anteriores não enxergam as novas);
 - episódio assistido no Kodi antes da 1.2.0 só sincroniza depois de tocado de novo.
