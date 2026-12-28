@@ -96,6 +96,8 @@ testável** sem o Kodi. Em particular `providers/xtream/client.py`,
   reintroduzir `stv`/`saile`/`srepo`/`sKodi`. `provider-name="Saile"` nos
   `addon.xml` é a autoria (marca do dev) e é intencional.
 - **gh-pages na raiz**: o feed vai na raiz do Pages, não em `/repo`.
+- **Fonte HTTP no Kodi**: ele só lista link cujo **texto é igual ao destino** (e, no Kodi 19,
+  com `href` como único atributo). A landing mantém esses links; `tests/test_fonte_kodi.py` confere.
 
 ## Teste final no Kodi (equivale ao "instalar no A23")
 
