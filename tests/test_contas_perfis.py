@@ -163,7 +163,9 @@ class Kodi:
             from sxtream import bootstrap
 
             bootstrap.run(["plugin://plugin.video.sxtream/", "1", consulta])
+        # Some dos dois lugares, senão o Python 3.8 acha o player da chamada anterior.
         sys.modules.pop("sxtream.ui.player", None)
+        vars(sys.modules["sxtream.ui"]).pop("player", None)
         self.tocou = tocar.called
         self.cache = fim.call_args.kwargs.get("cache", True) if fim.called else None
         return {c.args[1]: dict(parse_qsl(c.args[2].partition("?")[2])) for c in add.call_args_list}
