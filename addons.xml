@@ -24,7 +24,7 @@
       </assets>
     </extension>
   </addon>
-  <addon id="plugin.video.sxtream" name="sXtream" version="1.1.1" provider-name="Saile">
+  <addon id="plugin.video.sxtream" name="sXtream" version="1.2.0" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
       <import addon="resource.images.sxtream" version="1.0.5" />
@@ -34,6 +34,7 @@
     <extension point="xbmc.python.pluginsource" library="default.py">
       <provides>video</provides>
     </extension>
+    <extension point="xbmc.service" library="service.py" />
     <extension point="xbmc.addon.metadata">
       <summary lang="pt_BR">Cliente IPTV local para provedores Xtream com EPG Oficial.</summary>
       <description lang="pt_BR">Navegação por categorias nativas Xtream, auto-atualização silenciosa, sincronização LAN, EPG Claro TV+ com 100% de match de canais e InfoWall 54.</description>
@@ -42,7 +43,7 @@
       <platform>all</platform>
       <license>GPL-3.0-or-later</license>
       <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-      <news>1.1.1 - Corrige a busca, que nao abria os resultados.</news>
+      <news>1.2.0 - Sincroniza favoritos e progresso com o app sXtream e outros Kodi da mesma conta, com criptografia.</news>
       <assets>
         <icon>icon.png</icon>
         <fanart>fanart.jpg</fanart>
