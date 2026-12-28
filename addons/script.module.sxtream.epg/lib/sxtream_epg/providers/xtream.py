@@ -3,14 +3,15 @@ from __future__ import annotations
 import base64
 import binascii
 import time
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from typing import Callable
 
 from sxtream_epg.errors import EpgSyncError
 from sxtream_epg.models import EpgChannel, EpgProgram, EpgSnapshot
 from sxtream_epg.normalizer import clean_channel_title, normalize_channel_name
 
+# typing, e não collections.abc: no Python 3.8 (Kodi 19) o outro não aceita colchetes.
 RequestCallable = Callable[..., object]
 
 
@@ -74,14 +75,12 @@ def _timestamp(listing: dict[str, object], numeric_key: str, text_key: str) -> i
     raw_text = str(listing.get(text_key) or "").strip()
     if not raw_text:
         return 0
-    for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return int(
-                datetime.strptime(raw_text[:19], pattern).replace(tzinfo=timezone.utc).timestamp()
-            )
-        except ValueError:
-            continue
-    return 0
+    try:
+        # Sem strptime: ele falha no Kodi quando o interpretador é reiniciado.
+        moment = datetime.fromisoformat(raw_text[:19])
+    except ValueError:
+        return 0
+    return int(moment.replace(tzinfo=timezone.utc).timestamp())
 
 
 class XtreamEpgProvider:

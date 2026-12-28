@@ -147,7 +147,8 @@ class EpgService:
     ) -> dict[tuple[str, str], EpgChannel]:
         return self.repository.resolve_channels_many(provider_id, candidates)
 
-    def status(self, provider_id: str = "claro") -> dict[str, int] | None:
+    def status(self, provider_id: str = DEFAULT_PROVIDER_ID) -> dict[str, int] | None:
+        """Última sincronização do provedor; sem provedor, a mais recente de todos."""
         return self.repository.sync_status(provider_id)
 
     def clear(self, provider_id: str = "claro") -> None:

@@ -97,7 +97,7 @@ class BuscaTest(unittest.TestCase):
         sradio.show_home(RadioRequest(RADIO, 7, {}), mock.MagicMock(total_count=0), favoritos, "")
         pastas = {}
         for chamada in self.plugin.addDirectoryItem.call_args_list:
-            valores = dict(enumerate(chamada.args)) | chamada.kwargs
+            valores = {**dict(enumerate(chamada.args)), **chamada.kwargs}
             pastas[valores.get("url", valores.get(1))] = valores["isFolder"]
         self.assertFalse(pastas[f"{VIDEO}?action=search&section=vod"])
         self.assertFalse(pastas[f"{RADIO}?action=search"])

@@ -429,10 +429,9 @@ class ClaroEpgProvider:
                     except Exception:
                         continue
 
-        if not channel_map:
-            raise EpgSyncError(
-                "EPG-CLARO-EMPTY", "Nenhum canal foi retornado pela API da Claro TV+"
-            )
+        # A lista de canais é fixa; sem programas, a rede falhou e o guia salvo deve ficar.
+        if not programs:
+            raise EpgSyncError("EPG-CLARO-EMPTY", "A Claro TV+ não devolveu a programação")
 
         channels_tuple = tuple(
             sorted(

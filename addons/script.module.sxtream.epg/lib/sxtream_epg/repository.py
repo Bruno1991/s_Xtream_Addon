@@ -361,7 +361,8 @@ class EpgRepository:
     def sync_status(self, provider_id: str) -> dict[str, int] | None:
         with self.database.connect() as connection:
             row = connection.execute(
-                "SELECT * FROM epg_sync_state WHERE provider_id = ?",
+                "SELECT * FROM epg_sync_state WHERE ? IN ('', provider_id) "
+                "ORDER BY synced_at_utc DESC LIMIT 1",
                 (provider_id,),
             ).fetchone()
         if not row:

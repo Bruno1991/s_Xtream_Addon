@@ -29,7 +29,7 @@ REGRAS = {
 def listar_como_kodi(pagina, regra):
     itens = []
     for m in re.finditer(regra, pagina, re.IGNORECASE | re.DOTALL):
-        link = re.split(r"[?#]", m.group(1).removeprefix("/"))[0]
+        link = re.split(r"[?#]", m.group(1).lstrip("/"))[0]
         nome = html.unescape(m.group(2).strip()).rstrip("/")
         alvo = unquote(html.unescape(link)).rstrip("/")
         if alvo and alvo != ".." and nome == alvo:

@@ -58,7 +58,8 @@ def parse_xmltv_timestamp(value: str) -> int:
     digits = compact.split()[0]
     if len(digits) == 12:
         digits += "00"
-    moment = datetime.strptime(digits[:14], "%Y%m%d%H%M%S")
+    # Sem strptime: ele falha no Kodi quando o interpretador é reiniciado.
+    moment = datetime(int(digits[:4]), *(int(digits[i : i + 2]) for i in range(4, 14, 2)))
 
     remainder = compact[len(compact.split()[0]) :].strip()
     if remainder and remainder.upper() != "Z":

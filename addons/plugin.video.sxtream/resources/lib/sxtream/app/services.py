@@ -123,7 +123,7 @@ class AppContainer:
                 ttl_hours = int(self.settings.get("epg_ttl_hours", "6") or 6)
             except (ValueError, TypeError):
                 ttl_hours = 6
-        status = self.epg.status("claro")
+        status = self.epg.status()
         if not status or not status.get("synced_at_utc"):
             return False
         age_seconds = int(time.time()) - int(status["synced_at_utc"])
