@@ -3,6 +3,10 @@
 Reproduz a regra de xbmc/filesystem/HTTPDirectory.cpp: um link só vira item da
 lista quando o texto visível é igual ao destino. No Kodi 19 o link também não
 pode ter outro atributo além de href.
+
+O feed também precisa estar na lista: o Kodi guarda a listagem da fonte em
+memória e CFile::Open recusa, sem ir à rede, arquivo dessa pasta que não
+apareceu nela (o repositório instalado abria vazio até reiniciar o Kodi).
 """
 
 import html
@@ -42,7 +46,7 @@ def _carregar_build():
 
 
 class FonteKodiTest(unittest.TestCase):
-    def test_raiz_lista_zip_do_repositorio_e_pasta_zips(self):
+    def test_raiz_lista_repositorio_zips_e_feed(self):
         build = _carregar_build()
         catalogo = [
             ("plugin.video.sxtream", "sXtream", "9.9.9", ""),
@@ -55,7 +59,13 @@ class FonteKodiTest(unittest.TestCase):
         for versao, regra in REGRAS.items():
             with self.subTest(versao):
                 self.assertEqual(
-                    listar_como_kodi(pagina, regra), ["repository.sxtream-1.2.3.zip", "zips/"]
+                    listar_como_kodi(pagina, regra),
+                    [
+                        "repository.sxtream-1.2.3.zip",
+                        "zips/",
+                        "addons.xml",
+                        "addons.xml.md5",
+                    ],
                 )
 
 

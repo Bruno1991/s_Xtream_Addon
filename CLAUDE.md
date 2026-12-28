@@ -98,6 +98,8 @@ testável** sem o Kodi. Em particular `providers/xtream/client.py`,
 - **gh-pages na raiz**: o feed vai na raiz do Pages, não em `/repo`.
 - **Fonte HTTP no Kodi**: ele só lista link cujo **texto é igual ao destino** (e, no Kodi 19,
   com `href` como único atributo). A landing mantém esses links; `tests/test_fonte_kodi.py` confere.
+  Todo arquivo da raiz que o Kodi lê (`addons.xml`, `addons.xml.md5`) também precisa estar listado: ele guarda a
+  listagem da fonte em memória e recusa, sem ir à rede, o que não apareceu nela ("CRepository: failed read").
 
 ## Teste final no Kodi (equivale ao "instalar no A23")
 
