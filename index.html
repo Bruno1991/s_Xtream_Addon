@@ -276,10 +276,14 @@
         selecione o arquivo <strong>repository.sxtream-….zip</strong> que aparece na lista.
       </p>
       <!-- Lido pelo Kodi ao abrir a fonte: ele só lista links cujo texto é igual ao destino,
-           e o Kodi 19 exige href como único atributo. Não estilizar nem renomear estes links. -->
+           e o Kodi 19 exige href como único atributo. Não estilizar nem renomear estes links.
+           O feed (addons.xml e .md5) tem de constar: o Kodi trata como inexistente o que
+           não estiver na listagem da fonte, e o repositório abriria vazio. -->
       <div class="url-box files">
         <a href="repository.sxtream-1.0.1.zip">repository.sxtream-1.0.1.zip</a><br>
-        <a href="zips/">zips/</a>
+        <a href="zips/">zips/</a><br>
+        <a href="addons.xml">addons.xml</a><br>
+        <a href="addons.xml.md5">addons.xml.md5</a>
       </div>
     </section>
 
