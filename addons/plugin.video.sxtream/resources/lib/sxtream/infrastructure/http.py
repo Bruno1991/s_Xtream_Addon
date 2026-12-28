@@ -6,6 +6,7 @@ import gzip
 import io
 import json
 import ssl
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import (
     HTTPHandler,
@@ -132,7 +133,7 @@ class HttpClient:
                     except Exception:
                         pass
                 return content
-        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        except (HTTPError, URLError, HTTPException, OSError) as exc:
             # HTTPError pode conter a URL completa com credenciais Xtream.
             raise RuntimeError("Falha ao conectar ao servidor IPTV") from exc
 

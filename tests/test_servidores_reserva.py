@@ -13,14 +13,14 @@ from sxtream.providers.xtream.client import XtreamClient
 
 
 class ServidoresReservaTest(unittest.TestCase):
-    def painel(self, status=200, corpo=b'[{"ok": 1}]'):
+    def painel(self, status=200, corpo=b'[{"ok": 1}]', cortar=False):
         pedidos = []
 
         class Painel(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 pedidos.append(self.path)
                 self.send_response(status)
-                self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Content-Length", str(len(corpo) + (50 if cortar else 0)))
                 self.end_headers()
                 self.wfile.write(corpo)
 
@@ -46,10 +46,16 @@ class ServidoresReservaTest(unittest.TestCase):
         self.assertEqual(
             XtreamClient("a.com", "u", "s", active_server="http://x.com").host, "http://a.com"
         )
+        # Reserva mal digitado é ignorado, sem derrubar o add-on.
+        torto = XtreamClient("a.com", "u", "s", backup_servers="http://[abc, b.com")
+        self.assertEqual(torto.servers, ("http://a.com", "http://b.com"))
         self.assertFalse(XtreamClient("", "u", "s", backup_servers="b.com").is_configured)
 
     def test_troca_quando_o_principal_falha(self):
-        for ruim in (self.fora_do_ar(), self.painel(503)[0], self.painel(corpo=b"<html>")[0]):
+        ruins = [self.fora_do_ar(), self.painel(503)[0]]
+        ruins += [self.painel(corpo=c)[0] for c in (b"<html>", b"")]
+        ruins += [self.painel(corpo=b'[{"ok"', cortar=True)[0]]
+        for ruim in ruins:
             bom, _ = self.painel()
             trocas = []
             cliente = XtreamClient(
@@ -75,11 +81,24 @@ class ServidoresReservaTest(unittest.TestCase):
         self.assertNotIn("segredo1", str(erro.exception))
         cliente.ensure_reachable()  # mantém o principal e deixa o player mostrar a falha
 
-    def test_reproducao_troca_sem_pedir_nada_ao_painel(self):
-        bom, pedidos = self.painel()
-        cliente = XtreamClient(self.fora_do_ar(), "u", "s", backup_servers=bom)
-        cliente.ensure_reachable()
-        self.assertEqual((cliente.host, pedidos), (bom, []))
+    def test_reproducao_troca_quando_o_principal_abre_mas_esta_quebrado(self):
+        bom, _ = self.painel()
+        for ruim in (self.fora_do_ar(), self.painel(502)[0]):
+            cliente = XtreamClient(ruim, "u", "s", backup_servers=bom)
+            cliente.ensure_reachable()
+            self.assertEqual(cliente.host, bom)
+
+    def test_sem_reserva_reproduzir_nao_consulta_o_painel(self):
+        unico, pedidos = self.painel()
+        XtreamClient(unico, "u", "s").ensure_reachable()
+        self.assertEqual(pedidos, [])
+
+    def test_lista_vazia_de_verdade_continua_vazia(self):
+        cliente = XtreamClient(
+            self.painel(corpo=b"[]")[0], "u", "s", backup_servers=self.painel(corpo=b"[]")[0]
+        )
+        self.assertEqual(cliente.request("get_live_streams"), [])
+        self.assertEqual(cliente.host, cliente.servers[0])
 
     def test_reserva_em_uso_e_lembrado_por_um_tempo(self):
         pasta = tempfile.TemporaryDirectory()

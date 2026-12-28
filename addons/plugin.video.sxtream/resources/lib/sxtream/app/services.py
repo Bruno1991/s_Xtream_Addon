@@ -280,6 +280,7 @@ class AppContainer:
 
         if hasattr(self.epg, "sync_xmltv") and hasattr(self.xtream, "xmltv_url"):
             with suppress(Exception):
+                self.xtream.ensure_reachable()
                 xmltv_url = self.xtream.xmltv_url()
                 if live_streams is None:
                     return self.epg.sync_xmltv(xmltv_url)
@@ -301,51 +302,52 @@ class AppContainer:
             is_adult=lambda name: is_restricted(category_name=name),
         )
 
-    def canonical_live_items(self, items: Sequence[MediaItem]) -> list[MediaItem]:
-        """Leva cada canal para a categoria exibida, herdando a qualidade da original."""
-        from sxtream.domain.live_channels import move_to_category
+    def live_category(
+        self, category_id: str, categories: Sequence[LiveCategory] | None = None
+    ) -> LiveCategory:
+        """Categoria exibida que contém ``category_id``, mesmo que ele tenha sido unido a outro."""
+        from sxtream.domain.live_channels import LiveCategory
+        from sxtream.domain.models import Category
 
-        origins = {
-            member.category_id: (category.category_id, member.name)
-            for category in self.live_categories()
-            for member in category.members
-        }
-        return [
-            move_to_category(item, *origins[item.category_id])
-            if item.category_id in origins
-            else item
-            for item in items
-        ]
+        for category in self.live_categories() if categories is None else categories:
+            if any(member.category_id == category_id for member in category.members):
+                return category
+        return LiveCategory("", (Category(category_id, ""),))
 
-    def live_items(self, category_id: str) -> list[MediaItem]:
-        """Canais salvos da categoria exibida, somando as que foram unidas a ela."""
-        member_ids = next(
-            (
-                [member.category_id for member in category.members]
-                for category in self.live_categories()
-                if category.category_id == category_id
-            ),
-            [category_id],
-        )
+    def live_channels_in(self, category: LiveCategory) -> list[tuple[MediaItem, ...]]:
+        """Canais salvos da categoria exibida, cada um com todas as suas qualidades."""
+        from sxtream.domain.live_channels import group_variants, inherit_quality
+
         items = [
             item
-            for member_id in member_ids
-            for item in self.catalog.get_media_items("live", member_id)
+            for member in category.members
+            for item in inherit_quality(
+                self.catalog.get_media_items("live", member.category_id), member.name
+            )
         ]
-        return sorted(self.canonical_live_items(items), key=lambda item: item.name.casefold())
+        return group_variants(sorted(items, key=lambda item: item.name.casefold()))
+
+    def live_channels(self, items: Sequence[MediaItem]) -> list[tuple[MediaItem, ...]]:
+        """Canais a que os itens pertencem, com todas as qualidades e na ordem recebida."""
+        by_item: dict[str, tuple[MediaItem, ...]] = {}
+        loaded: set[str] = set()
+        categories = self.live_categories()
+        for item in items:
+            if item.category_id not in loaded:
+                category = self.live_category(item.category_id, categories)
+                loaded.update(member.category_id for member in category.members)
+                for variants in self.live_channels_in(category):
+                    by_item.update((variant.item_id, variants) for variant in variants)
+        channels = {
+            variants[0].item_id: variants
+            for variants in (by_item.get(item.item_id, (item,)) for item in items)
+        }
+        return list(channels.values())
 
     def live_variants(self, item_id: str) -> tuple[MediaItem, ...]:
         """Todas as qualidades do canal a que ``item_id`` pertence."""
-        from sxtream.domain.live_channels import group_variants
-
         item = self.catalog.get_media_item("live", item_id)
-        if item is None:
-            return ()
-        category_id = self.canonical_live_items([item])[0].category_id
-        for variants in group_variants(self.live_items(category_id)):
-            if any(variant.item_id == item_id for variant in variants):
-                return variants
-        return (item,)
+        return self.live_channels([item])[0] if item else ()
 
     def choose_live_variant(self, variants: Sequence[MediaItem]) -> MediaItem:
         """Qualidade a tocar conforme os limites das configurações."""
@@ -363,7 +365,8 @@ class AppContainer:
         """Favorita ou desfavorita; no ao vivo vale para o canal, em qualquer qualidade."""
         if section == "live":
             saved = set(self.catalog.get_favorite_ids("live"))
-            favorites = [v.item_id for v in self.live_variants(item_id) if v.item_id in saved]
+            variants = self.live_variants(item_id) if saved else ()
+            favorites = [v.item_id for v in variants if v.item_id in saved]
             if favorites:
                 for favorite_id in favorites:
                     self.catalog.toggle_favorite("live", favorite_id)

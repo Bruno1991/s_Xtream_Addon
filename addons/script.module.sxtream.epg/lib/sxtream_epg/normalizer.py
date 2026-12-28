@@ -25,8 +25,11 @@ _SUPERSCRIPTS = str.maketrans(
     }
 )
 
-_QUALITY_TAGS = re.compile(
-    r"\b(4K\d*|UHD\d*|FHD\d*|FULLHD\d*|HD\d*|SD\d*|HEVC|H\.?265|H\.?264|60FPS|1080P\d*|720P\d*|480P\d*|RAW)\b",
+# Única lista de marcas de qualidade: o add-on de vídeo também a usa para agrupar canais.
+# O \d* cobre "HD¹" e "FHD2", a segunda fonte do mesmo canal.
+QUALITY_TAGS = re.compile(
+    r"\b(?:(?:4K|UHD|2160P|FULL\s*HD|FHD|1080P|HD|720P|SD|480P|360P)\d*"
+    r"|HEVC|AVC|H\.?\s?26[45]|[56]0\s*FPS|HDR|RAW)\b",
     re.IGNORECASE,
 )
 _REDUNDANCY_TAGS = re.compile(
@@ -113,7 +116,7 @@ def clean_channel_title(raw_name: str) -> str:
     name = raw_name.translate(_SUPERSCRIPTS)
     name = _COUNTRY_PREFIXES.sub("", name.strip())
     name = _REDUNDANCY_TAGS.sub("", name)
-    name = _QUALITY_TAGS.sub("", name)
+    name = QUALITY_TAGS.sub("", name)
     name = _EXTRA_PUNCTUATION.sub(" ", name)
     name = re.sub(r"\s+", " ", name).strip(" -:.")
     if not name:
@@ -134,7 +137,7 @@ def normalize_channel_name(raw_name: str) -> str:
     cleaned = strip_accents(raw_name).upper()
     cleaned = _COUNTRY_PREFIXES.sub("", cleaned)
     cleaned = _REDUNDANCY_TAGS.sub("", cleaned)
-    cleaned = _QUALITY_TAGS.sub("", cleaned)
+    cleaned = QUALITY_TAGS.sub("", cleaned)
     cleaned = _EXTRA_PUNCTUATION.sub(" ", cleaned)
     cleaned = re.sub(r"[^A-Z0-9\s]", " ", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
@@ -176,7 +179,7 @@ def clean_media_title(raw_name: str) -> tuple[str, str]:
         return ("", "")
     name = raw_name.translate(_SUPERSCRIPTS)
     name = _COUNTRY_PREFIXES.sub("", name.strip())
-    name = _QUALITY_TAGS.sub("", name)
+    name = QUALITY_TAGS.sub("", name)
     name = _MEDIA_AUDIO_TAGS.sub("", name)
     name = _MEDIA_SEASON_TAGS.sub("", name)
 

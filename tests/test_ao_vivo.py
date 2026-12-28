@@ -39,15 +39,14 @@ class AgrupamentoTest(unittest.TestCase):
         itens = canais("ESPN SD", "ESPN H265", "ESPN FHD", "ESPN 2 HD", "ESPN 4K", "ESPN HD¹")
         self.assertEqual(
             fontes(group_variants(itens)),
-            [["ESPN 4K", "ESPN FHD", "ESPN HD¹", "ESPN SD", "ESPN H265"], ["ESPN 2 HD"]],
+            [["ESPN 4K", "ESPN FHD", "ESPN HD¹", "ESPN H265", "ESPN SD"], ["ESPN 2 HD"]],
         )
 
     def test_nao_junta_transmissoes_diferentes(self):
         self.assertEqual(len(group_variants(canais("JOGO", "JOGO", "JOGO"))), 3)
         self.assertEqual(len(group_variants(canais("GLOBO SP HD", "GLOBO MINAS HD"))), 2)
         self.assertEqual(len(group_variants(canais("AXN HD", "AXN HD [LEG]"))), 2)
-        outra = canais("ESPN HD", categoria="2", inicio=9)
-        self.assertEqual(len(group_variants(canais("ESPN SD") + outra)), 2)
+        self.assertEqual(len(group_variants(canais("Paramount+ HD", "Paramount HD"))), 2)
         self.assertEqual(len(group_variants(canais("4K", "HD"))), 2)
 
     def test_canal_unico_sem_marca_entra_no_grupo(self):
@@ -65,6 +64,8 @@ class AgrupamentoTest(unittest.TestCase):
         for nome, qualidade in esperado.items():
             self.assertEqual(variant_quality(canais(nome)[0]), qualidade, nome)
         self.assertEqual(display_name(canais("GLOBO SP FHD")[0]), "Globo SP FHD")
+        # O título e o agrupamento usam a mesma lista de marcas.
+        self.assertEqual(display_name(canais("ESPN Full HD 60 FPS")[0]), "ESPN FHD")
 
     def test_limite_de_qualidade(self):
         itens = canais("X 4K", "X FHD", "X HD", "X SD")
@@ -77,6 +78,9 @@ class AgrupamentoTest(unittest.TestCase):
         self.assertEqual(escolhida("hd"), "X HD")
         self.assertEqual(escolhida("auto", 5.0), "X HD")
         self.assertEqual(escolhida("4k", 1.0), "X SD")
+        # Sem marca ou só com o codec, a resolução é desconhecida: conta como HD, não como a pior.
+        self.assertEqual(escolhida("auto", itens=canais("X", "X SD")), "X")
+        self.assertEqual(escolhida("sd", itens=canais("X HD", "X H265")), "X HD")
         # Nada dentro do limite: a mais leve, não a mais pesada.
         self.assertEqual(escolhida("sd", itens=canais("X 4K", "X FHD")), "X FHD")
 
@@ -117,12 +121,12 @@ class NavegacaoTest(unittest.TestCase):
         )
         self.assertTrue(os.path.exists(os.path.join(pasta.name, "sxtream.db")))
 
-    def listar(self, itens, **opcoes):
+    def listar(self, canais, **opcoes):
         with mock.patch("sxtream.ui.directory.add_folder") as add, mock.patch.object(
             bootstrap, "_icon", return_value="i.png"
         ):
-            bootstrap._render_media_items(
-                Request("plugin://x/", 1, {}), self.app, "live", itens, "", **opcoes
+            bootstrap._render_live_channels(
+                Request("plugin://x/", 1, {}), self.app, canais, "", **opcoes
             )
         return [
             (
@@ -134,7 +138,7 @@ class NavegacaoTest(unittest.TestCase):
         ]
 
     def test_categoria_unida_mostra_um_card_na_qualidade_do_limite(self):
-        cards = self.listar(self.app.live_items("1"))
+        cards = self.listar(self.app.live_channels_in(self.app.live_category("1")))
         self.assertEqual(
             cards, [("SBT", "2", ["Escolher qualidade", "Adicionar/Remover Favoritos"])]
         )
@@ -145,10 +149,18 @@ class NavegacaoTest(unittest.TestCase):
 
     def test_busca_agrupa_e_favoritos_mostram_o_canal_exato(self):
         self.assertEqual(
-            [c[0] for c in self.listar(self.app.catalog.search_media("live", "sbt"))], ["SBT"]
+            [
+                c[0]
+                for c in self.listar(
+                    self.app.live_channels(self.app.catalog.search_media("live", "sbt"))
+                )
+            ],
+            ["SBT"],
         )
         self.app.catalog.add_favorite("live", "1")
-        favoritos = self.listar(self.app.catalog.get_favorites("live"), grouped=False)
+        favoritos = self.listar(
+            [(item,) for item in self.app.catalog.get_favorites("live")], exact=True
+        )
         self.assertEqual([c[:2] for c in favoritos], [("SBT FHD", "1")])
 
     def test_favorito_vale_para_o_canal_em_qualquer_qualidade(self):
@@ -171,6 +183,33 @@ class NavegacaoTest(unittest.TestCase):
             gui.Dialog.return_value.select.return_value = -1
             bootstrap._choose_quality(Request("plugin://x/", -1, {}), self.app, "2")
             tocar.assert_not_called()
+
+    def test_categoria_com_marca_no_nome_nao_junta_jogos_diferentes(self):
+        self.app.catalog.upsert_categories([Category("9", "Jogos FHD")])
+        self.app.catalog.upsert_media_items(
+            canais("JOGO", "JOGO", "JOGO", categoria="9", inicio=90)
+        )
+        self.assertEqual(
+            len(self.listar(self.app.live_channels_in(self.app.live_category("9")))), 3
+        )
+
+    def test_atalho_antigo_para_categoria_unida(self):
+        self.assertEqual(self.app.live_category("2").category_id, "1")
+        with mock.patch.object(bootstrap, "ensure_streams_loaded") as carregar, mock.patch(
+            "sxtream.ui.directory.finish_directory"
+        ), mock.patch("sxtream.ui.directory.init_directory"), mock.patch(
+            "sxtream.ui.directory.add_folder"
+        ) as add, mock.patch.object(bootstrap, "_icon", return_value="i.png"):
+            bootstrap._show_category(Request("plugin://x/", 1, {}), self.app, "live", "2", "")
+            self.assertEqual([c.args[2] for c in carregar.call_args_list], ["1", "2"])
+            self.assertEqual([c.args[1] for c in add.call_args_list], ["SBT"])
+            carregar.reset_mock()
+            bootstrap._show_category(Request("plugin://x/", 1, {}), self.app, "live", "404", "")
+            self.assertEqual([c.args[2] for c in carregar.call_args_list], ["404"])
+
+    def test_busca_respeita_o_limite_mesmo_com_resultado_cortado(self):
+        achado = self.app.catalog.get_media_item("live", "1")  # só o FHD veio na busca
+        self.assertEqual([c[1] for c in self.listar(self.app.live_channels([achado]))], ["2"])
 
     def test_canal_fora_do_catalogo_nao_quebra(self):
         self.assertEqual(self.app.live_variants("999"), ())

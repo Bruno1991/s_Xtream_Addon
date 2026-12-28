@@ -16,6 +16,9 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - O limite de qualidade e de banda passa a valer; "Automática" vai até Full HD.
 - Favoritar vale para o canal em qualquer qualidade; os favoritos mostram a qualidade.
 
+### Corrigido
+- Títulos com "Full HD", "HDR" ou "2160P" ficavam com um pedaço da marca (EPG 1.4.7).
+
 ### Removido
 - Agrupamento antigo pelo guia (nenhum menu usava), que juntaria afiliadas diferentes.
 

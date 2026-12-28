@@ -208,6 +208,11 @@ class CatalogRepository:
             rows = connection.execute(sql, (media_type, category_id)).fetchall()
         return [self._media_item_from_row(row) for row in rows]
 
+    def has_media_items(self, media_type: str, category_id: str) -> bool:
+        sql = "SELECT 1 FROM media_items WHERE media_type = ? AND category_id = ? LIMIT 1"
+        with self.db.connect() as connection:
+            return connection.execute(sql, (media_type, category_id)).fetchone() is not None
+
     def get_media_item(self, media_type: str, item_id: str) -> MediaItem | None:
         with self.db.connect() as connection:
             row = connection.execute(
@@ -232,7 +237,7 @@ class CatalogRepository:
             row = connection.execute(sql, (media_type, item_id)).fetchone()
         return str(row["name"]) if row and row["name"] else ""
 
-    def search_media(self, media_type: str, query: str) -> list[MediaItem]:
+    def search_media(self, media_type: str, query: str, limit: int = 100) -> list[MediaItem]:
         """Pesquisa itens de mídia usando FTS5 e busca normalizada insensível a acentos."""
         cleaned_query = query.strip()
         if not cleaned_query:
@@ -255,14 +260,16 @@ class CatalogRepository:
             JOIN media_items_fts f ON m.rowid = f.rowid
             WHERE f.media_type = ? AND media_items_fts MATCH ?
             ORDER BY rank
-            LIMIT 100
+            LIMIT ?
             """
             with suppress(Exception):
                 tokens = re.findall(r"\w+", cleaned_query)
                 if tokens:
                     fts_query = " ".join(f'"{token}"*' for token in tokens)
                     with self.db.connect() as connection:
-                        for row in connection.execute(fts_sql, (media_type, fts_query)).fetchall():
+                        for row in connection.execute(
+                            fts_sql, (media_type, fts_query, limit)
+                        ).fetchall():
                             item = self._media_item_from_row(row)
                             results_by_id[(item.media_type, item.item_id)] = item
 
@@ -275,7 +282,7 @@ class CatalogRepository:
             OR (? != '' AND normalized_name LIKE ?)
             OR (? != '' AND normalized_name LIKE ?)
           )
-        ORDER BY name COLLATE NOCASE LIMIT 100
+        ORDER BY name COLLATE NOCASE LIMIT ?
         """
         with suppress(Exception), self.db.connect() as connection:
             rows = connection.execute(
@@ -288,6 +295,7 @@ class CatalogRepository:
                     f"%{normalized_query}%",
                     unaccented_query,
                     f"%{unaccented_query}%",
+                    limit,
                 ),
             ).fetchall()
             for row in rows:
@@ -295,7 +303,7 @@ class CatalogRepository:
                 if key not in results_by_id:
                     results_by_id[key] = self._media_item_from_row(row)
 
-        return list(results_by_id.values())[:100]
+        return list(results_by_id.values())[:limit]
 
     def get_favorites(self, media_type: str) -> list[MediaItem]:
         sql = """
@@ -304,13 +312,6 @@ class CatalogRepository:
         WHERE m.media_type = ?
         ORDER BY f.created_at DESC
         """
-        with self.db.connect() as connection:
-            rows = connection.execute(sql, (media_type,)).fetchall()
-        return [self._media_item_from_row(row) for row in rows]
-
-    def get_all_media_items(self, media_type: str) -> list[MediaItem]:
-        """Recupera o catálogo local completo de uma seção sem alterar categorias."""
-        sql = "SELECT * FROM media_items WHERE media_type = ? ORDER BY name COLLATE NOCASE"
         with self.db.connect() as connection:
             rows = connection.execute(sql, (media_type,)).fetchall()
         return [self._media_item_from_row(row) for row in rows]

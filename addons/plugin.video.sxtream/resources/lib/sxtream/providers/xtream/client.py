@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import socket
+from contextlib import suppress
 from typing import Any, Callable
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit, urlunsplit
@@ -11,6 +12,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from sxtream.infrastructure.http import HttpClient
 
 _CONNECT_TIMEOUT_S = 4.0
+_CHECK_TIMEOUT_S = 6.0
 
 
 def _accepts_connection(server: str) -> bool:
@@ -42,6 +44,7 @@ class XtreamClient:
         self.servers = tuple(dict.fromkeys(s for s in (primary, *backups) if s)) if primary else ()
         # Endereço em uso: o último que respondeu, se ainda estiver na lista.
         self.host = active_server if active_server in self.servers else primary
+        self._answered = ""
         self._on_server_change = on_server_change
         self.username = username.strip()
         self.password = password.strip()
@@ -57,7 +60,10 @@ class XtreamClient:
             return ""
         if not value.startswith(("http://", "https://")):
             value = "http://" + value
-        parts = urlsplit(value)
+        try:
+            parts = urlsplit(value)
+        except ValueError:
+            return ""
         return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
 
     @property
@@ -78,13 +84,19 @@ class XtreamClient:
         query = {
             "username": self.username,
             "password": self.password,
-            "action": action,
+            **({"action": action} if action else {}),
             **{key: str(value) for key, value in params.items() if value is not None},
         }
         path = f"player_api.php?{urlencode(query)}"
         error: RuntimeError | None = None
+        empty: Any = None
         for server in self._servers_to_try():
-            if len(self.servers) > 1 and not _accepts_connection(server):
+            # Testa a conexão antes (o pedido espera até 30 s), menos em quem já respondeu.
+            if (
+                len(self.servers) > 1
+                and server != self._answered
+                and not _accepts_connection(server)
+            ):
                 continue
             try:
                 data = self.http.get_json(f"{server}/{path}", timeout=request_timeout)
@@ -94,8 +106,14 @@ class XtreamClient:
                     raise  # conta recusada: outro endereço do mesmo painel não muda isso
                 error = exc
                 continue
+            if not data and len(self.servers) > 1:
+                empty = data  # servidor quebrado também responde vazio: confere nos outros
+                continue
+            self._answered = server
             self._use_server(server)
             return data
+        if empty is not None:
+            return empty
         raise error or RuntimeError("Nenhum servidor Xtream respondeu")
 
     def _servers_to_try(self) -> list[str]:
@@ -108,12 +126,10 @@ class XtreamClient:
                 self._on_server_change(server)
 
     def ensure_reachable(self) -> None:
-        """Antes de reproduzir: troca para um reserva se o endereço em uso não responde."""
+        """Antes de reproduzir: consulta leve à conta, que troca para um reserva se preciso."""
         if len(self.servers) > 1:
-            for server in self._servers_to_try():
-                if _accepts_connection(server):
-                    self._use_server(server)
-                    return
+            with suppress(RuntimeError):
+                self.request("", request_timeout=_CHECK_TIMEOUT_S)
 
     def get_series_info(self, series_id: str) -> dict[str, Any]:
         """Obtém temporadas e episódios de uma série, com `info` sempre como dict.

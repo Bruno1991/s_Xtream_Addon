@@ -177,16 +177,11 @@ def _render_media_items(
     section: str,
     items: Sequence[MediaItem],
     fanart: str,
-    grouped: bool = True,
 ) -> None:
-    """Renderiza cards padronizados de canais, filmes ou séries (Categorias, Busca e Favoritos)."""
+    """Renderiza cards padronizados de filmes ou séries (Categorias, Busca e Favoritos)."""
     from sxtream.ui.directory import add_folder
 
     if not items:
-        return
-
-    if section == "live":
-        _render_live_channels(request, app, items, fanart, grouped=grouped)
         return
 
     for item in items:
@@ -248,20 +243,18 @@ def _render_media_items(
 def _render_live_channels(
     request: Request,
     app: AppContainer,
-    items: Sequence[MediaItem],
+    channels: Sequence[tuple[MediaItem, ...]],
     fanart: str,
-    grouped: bool,
+    exact: bool = False,
 ) -> None:
-    """Um card por canal, já na qualidade escolhida; sem agrupar, um por transmissão."""
-    from sxtream.domain.live_channels import display_name, group_variants
+    """Um card por canal, já na qualidade escolhida; ``exact`` mostra qual transmissão é."""
+    from sxtream.domain.live_channels import display_name
     from sxtream.ui.directory import add_folder
 
-    items = app.canonical_live_items(items)
-    epg_schedule = app.get_items_epg_schedule(items)
-    channels = group_variants(items) if grouped else [(item,) for item in items]
+    epg_schedule = app.get_items_epg_schedule([item for group in channels for item in group])
     for variants in channels:
         item = app.choose_live_variant(variants)
-        title = item.name if grouped else display_name(item)
+        title = display_name(item) if exact else item.name
         icon_url = _item_icon("live", item.icon)
         fav_action = request.url(action="toggle_fav", section="live", stream_id=item.item_id)
         context_menu = [("Adicionar/Remover Favoritos", f"RunPlugin({fav_action})")]
@@ -400,11 +393,10 @@ def _show_category(
             return
 
     if section == "live":
-        for category in app.live_categories():
-            if category.category_id == category_id:
-                for member in category.members:
-                    ensure_streams_loaded(app, section, member.category_id)
-        items = app.live_items(category_id)
+        category = app.live_category(category_id)
+        for member in category.members:
+            ensure_streams_loaded(app, section, member.category_id)
+        items = app.live_channels_in(category)
     else:
         ensure_streams_loaded(app, section, category_id)
         items = app.catalog.get_media_items(section, category_id)
@@ -419,6 +411,8 @@ def _show_category(
             is_folder=False,
             media_type="video",
         )
+    elif section == "live":
+        _render_live_channels(request, app, items, fanart)
     else:
         _render_media_items(request, app, section, items, fanart)
 
@@ -631,12 +625,15 @@ def _show_search(request: Request, app: AppContainer, section: str, fanart: str)
         return
 
     init_directory(request.handle, content_type)
-    items = app.catalog.search_media(section, query)
+    items = app.catalog.search_media(section, query, limit=300 if section == "live" else 100)
     if not items:
         from sxtream_core.notifications import notify_info
 
         notify_info("sXtream", f"Nada encontrado para '{query}'")
-    _render_media_items(request, app, section, items, fanart)
+    if section == "live":
+        _render_live_channels(request, app, app.live_channels(items), fanart)
+    else:
+        _render_media_items(request, app, section, items, fanart)
     finish_directory(request.handle, content=content_type, view_mode=view_mode)
 
 
@@ -648,7 +645,10 @@ def _show_favorites(request: Request, app: AppContainer, section: str, fanart: s
     init_directory(request.handle, content_type)
 
     items = app.catalog.get_favorites(section)
-    _render_media_items(request, app, section, items, fanart, grouped=False)
+    if section == "live":
+        _render_live_channels(request, app, [(item,) for item in items], fanart, exact=True)
+    else:
+        _render_media_items(request, app, section, items, fanart)
     finish_directory(request.handle, content=content_type, view_mode=view_mode)
 
 

@@ -158,7 +158,7 @@ def ensure_categories_loaded(app: AppContainer, section: str) -> None:
 
 def ensure_streams_loaded(app: AppContainer, section: str, category_id: str) -> None:
     """Carrega sob demanda as mídias de uma categoria específica para o SQLite."""
-    if app.catalog.get_media_items(section, category_id) or not app.xtream.is_configured:
+    if app.catalog.has_media_items(section, category_id) or not app.xtream.is_configured:
         return
 
     action = _STREAM_ACTIONS.get(section, "")

@@ -73,7 +73,7 @@ class BuscaTest(unittest.TestCase):
 
     def test_aberta_como_pasta_lista_na_mesma_chamada(self):
         self.digitar("matrix")
-        self.buscar_video(7).assert_called_once_with("vod", "matrix")
+        self.buscar_video(7).assert_called_once_with("vod", "matrix", limit=100)
         self.assertTrue(self.plugin.endOfDirectory.call_args.kwargs["succeeded"])
         busca, lista = self.buscar_radio(7)
         busca.assert_called_once_with("matrix")
