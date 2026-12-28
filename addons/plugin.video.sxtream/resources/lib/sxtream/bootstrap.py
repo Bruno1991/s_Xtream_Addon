@@ -764,7 +764,9 @@ def _play_item(
     import xbmcaddon
     from sxtream_core.notifications import notify_error, sanitize_error_message
 
-    cat_name = _item_category_name(app, section, stream_id)
+    # O episódio não está no catálogo: quem tem categoria é a série.
+    series_id = request.params.get("series_id", "") if section == "series" else ""
+    cat_name = _item_category_name(app, section, series_id or stream_id)
     if is_restricted(name=title, category_name=cat_name):
         addon = xbmcaddon.Addon()
         if not verify_parental_pin(addon, reason=title or cat_name or "Conteúdo Restrito"):

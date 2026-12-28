@@ -43,7 +43,7 @@ cerca de 1 minuto para aparecer. Detalhes em `docs/RELEASE.md`.
   vez e nunca durante um vídeo. O plugin só avisa, por `events.py`.
 - **As telas leem sempre do SQLite** (`persistence/`). O painel Xtream não tem consulta incremental: a lista vem inteira.
   `app/sync.py: sync_section_catalog` só apaga o que sumiu depois de conferir a resposta; painel com defeito não apaga nada.
-- **Um banco por conta** (`open_account_database`): a primeira conta usa `sxtream.db`; as outras, `sxtream-<hash>.db`.
+- **Um banco por conta** (`open_account_database`): a primeira conta usa `sxtream.db`; as outras, `sxtream-2.db`, `-3`….
   Trocar só a senha ou só o endereço continua sendo a mesma conta.
 - **Perfis**: `main` e `kids` dividem o banco, com favoritos e progresso separados (`profile_id`). No Kids, todo link
   passa por `bootstrap._kids_can_open`; a sincronização usa só o `main`.

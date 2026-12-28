@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from hashlib import sha256
+from itertools import count
 from pathlib import Path
 
 CURRENT_SCHEMA_VERSION = 9
@@ -465,10 +466,13 @@ def open_account_database(
     if first.account == account:
         return first
 
-    own = root / f"sxtream-{account.replace('|', '')[:32] or 'sem-conta'}.db"
+    if not account:
+        database = Database(root / "sxtream-sem-conta.db")
+        database.initialize()
+        return database
+
     candidates = [first]
-    # O arquivo com o nome da conta vem primeiro: quase sempre é ele, e a busca para ali.
-    for path in sorted(root.glob("sxtream-*.db"), key=lambda path: path != own):
+    for path in root.glob("sxtream-*.db"):
         database = Database(path)
         database.initialize()
         if database.account == account:
@@ -476,13 +480,17 @@ def open_account_database(
         candidates.append(database)
     for database in candidates:
         if is_same_account(database.account, account):
-            break
-    else:
-        database = Database(own)
+            database.set_account(account)
+            return database
+    # O nome é só um número: ele aparece na tela e não pode dizer nada sobre a conta.
+    for number in count(2):
+        database = Database(root / f"sxtream-{number}.db")
         database.initialize()
-    if account:
-        database.set_account(account)
-    return database
+        if not database.account:
+            database.claim(account)
+        if database.account == account:
+            return database
+    raise AssertionError("inalcançável")
 
 
 def clear_catalogs(folder: str | Path) -> None:

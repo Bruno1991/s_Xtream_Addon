@@ -35,6 +35,7 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 - "Sincronizar Tudo" falhava em plano sem filmes ou séries.
 - Ponto de retomada se perdia ao trocar de vídeo ou fechar o Kodi; agora grava a cada minuto.
 - PIN: os números não aparecem mais ao digitar.
+- Episódio de série adulta aberto por atalho do Kodi agora pede o PIN.
 - Conta com `#`, `?` ou `/` na senha não reproduzia.
 
 ### Removido

@@ -9,13 +9,14 @@ from unittest import mock
 from urllib.parse import parse_qsl
 
 import conftest_paths  # noqa: F401
-from sxtream import parental
+from sxtream import bootstrap, parental, ui
 from sxtream.app.backup import apply_import_payload, backup_filename, build_export_payload
 from sxtream.app.services import AppContainer
 from sxtream.app.sync import _parse_streams
 from sxtream.domain.models import KIDS_PROFILE, Category
 from sxtream.persistence.database import Database, clear_catalogs, open_account_database
 from sxtream.persistence.repository import CatalogRepository
+from sxtream.ui import directory  # noqa: F401  (carregado antes do Kodi de mentira)
 
 
 class ContaTest(unittest.TestCase):
@@ -69,6 +70,11 @@ class ContaTest(unittest.TestCase):
         ana.catalog.add_favorite("vod", "1")
         CatalogRepository(ana.database, KIDS_PROFILE).add_favorite("vod", "2")
         backup = build_export_payload(ana)
+        # O arquivo sai do aparelho: nada derivado da senha, e nunca duas marcas iguais.
+        self.assertNotIn(backup["account"], ("", build_export_payload(ana)["account"]))
+        for impressao in ana.database.account.split("|"):
+            self.assertNotIn(impressao, str(backup))
+        self.assertEqual(backup_filename(bia), "stv_backup-2.json")
         self.assertNotEqual(backup_filename(ana), backup_filename(bia))
         with self.assertRaises(ValueError):
             apply_import_payload(bia, backup)
@@ -160,12 +166,10 @@ class Kodi:
         ) as add, mock.patch("sxtream.ui.directory.finish_directory") as fim, mock.patch(
             "sxtream.ui.player.play_video", create=True
         ) as tocar, mock.patch("sxtream.bootstrap.show_sync_dialog") as self.sincronizar:
-            from sxtream import bootstrap
-
             bootstrap.run(["plugin://plugin.video.sxtream/", "1", consulta])
         # Some dos dois lugares, senão o Python 3.8 acha o player da chamada anterior.
         sys.modules.pop("sxtream.ui.player", None)
-        vars(sys.modules["sxtream.ui"]).pop("player", None)
+        vars(ui).pop("player", None)
         self.tocou = tocar.called
         self.cache = fim.call_args.kwargs.get("cache", True) if fim.called else None
         return {c.args[1]: dict(parse_qsl(c.args[2].partition("?")[2])) for c in add.call_args_list}
@@ -273,6 +277,15 @@ class NavegacaoTest(unittest.TestCase):
         self.kodi.abrir(action="play", section="vod", stream_id="11")
         self.assertTrue(self.kodi.tocou)
         self.kodi.abrir(action="play", section="series", stream_id="500", series_id="11")
+        self.assertTrue(self.kodi.tocou)
+
+    def test_episodio_de_serie_adulta_pede_pin(self):
+        self.kodi.ajustes["parental_pin"] = "1234"
+        link = {"action": "play", "section": "series", "stream_id": "500", "title": "Episodio"}
+        self.kodi.digitar = ["9999"]
+        self.kodi.abrir(**link, series_id="13")
+        self.assertFalse(self.kodi.tocou)
+        self.kodi.abrir(**link, series_id="11")
         self.assertTrue(self.kodi.tocou)
 
     def test_sair_do_kids_ajustes_e_sincronizar_pedem_pin(self):

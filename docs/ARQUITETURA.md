@@ -80,7 +80,7 @@ Resposta ruim do painel não apaga nada (`app/sync.py: sync_section_catalog`).
 ## Contas e perfis
 
 `persistence/database.py: open_account_database` escolhe o banco pela conta: `sxtream.db` para a
-primeira e `sxtream-<hash>.db` para as outras. É a mesma conta quando o usuário é igual e a senha
+primeira e `sxtream-2.db`, `sxtream-3.db`… para as outras. É a mesma conta quando o usuário é igual e a senha
 **ou** o endereço também é. Dentro do banco, favoritos, remoções e progresso têm `profile_id`
 (`main` ou `kids`). O perfil ativo e o PIN ficam nos ajustes do Kodi, em campos ocultos.
 
