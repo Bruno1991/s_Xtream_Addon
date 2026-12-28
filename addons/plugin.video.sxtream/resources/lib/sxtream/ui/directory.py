@@ -135,8 +135,12 @@ def finish_directory(
     handle: int,
     content: str = "movies",
     view_mode: int = INFOWALL_VIEW_MODE,
+    cache: bool = True,
 ) -> None:
-    """Finaliza o diretório aplicando InfoWall 54 com preservação de cache de navegação."""
+    """Finaliza o diretório aplicando InfoWall 54.
+
+    ``cache=False`` para lista aberta com PIN: do cache, o Kodi a reabriria sem pedir de novo.
+    """
     import xbmcplugin
 
     try:
@@ -148,8 +152,8 @@ def finish_directory(
     except Exception:
         pass
 
-    # cacheToDisc=True preserva a pilha navegada sem voltar ao modo List no botão Voltar
-    xbmcplugin.endOfDirectory(handle, succeeded=True, cacheToDisc=True)
+    # O cache preserva a pilha navegada sem voltar ao modo List no botão Voltar
+    xbmcplugin.endOfDirectory(handle, succeeded=True, cacheToDisc=cache)
 
     if view_mode:
         from sxtream_core.views import force_infowall

@@ -123,8 +123,24 @@
     </category>
     <category id="parental" label="30040" help="">
       <group id="security" label="30041">
-        <setting id="parental_pin" type="string" label="30042" help="30043">
+        <setting id="change_pin" type="action" label="30044" help="30043">
           <level>0</level>
+          <data>RunPlugin(plugin://plugin.video.sxtream/?action=change_pin)</data>
+          <control type="button" format="action">
+            <close>true</close>
+          </control>
+        </setting>
+        <setting id="active_profile" type="string" label="30045" help="">
+          <level>4</level>
+          <default>main</default>
+          <visible>false</visible>
+          <control type="edit" format="string">
+            <heading>30045</heading>
+          </control>
+        </setting>
+        <setting id="parental_pin" type="string" label="30042" help="">
+          <level>4</level>
+          <visible>false</visible>
           <default></default>
           <constraints>
             <allowempty>true</allowempty>

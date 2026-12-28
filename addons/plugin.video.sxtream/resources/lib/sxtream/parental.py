@@ -1,11 +1,11 @@
-"""Módulo de Controle Parental (PIN até 6 dígitos) para conteúdos adultos e configurações."""
+"""Controle parental: PIN de 4 dígitos, conteúdo adulto e filtro do perfil Kids."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
 
-MAX_PIN_DIGITS = 6
+PIN_DIGITS = 4
 RESTRICTED_KEYWORDS = [
     "xxx",
     "adulto",
@@ -64,73 +64,86 @@ def is_restricted(
     return any(pattern.search(text_to_check) for pattern in _WORD_BOUNDARY_PATTERNS)
 
 
-def get_parental_pin(addon: object) -> str:
-    """Recupera o PIN cadastrado nas configurações do add-on."""
-    if hasattr(addon, "getSetting"):
-        return str(addon.getSetting("parental_pin") or "").strip()
-    return ""
+_KIDS_CATEGORY = re.compile(
+    # Mesma lista do app (ParentalPolicy.kt).
+    r"\b(infantil|infantis|kids?|criancas?|disney|pixar|nickelodeon|nick\s*jr|gloob|boomerang|"
+    r"dreamworks|tooncast|baby\s*tv|animes?|animacao|animacoes|desenhos?|cartoon)\b"
+)
 
 
-def set_parental_pin(addon: object, pin: str) -> None:
-    """Salva o novo PIN nas configurações do add-on."""
-    if hasattr(addon, "setSetting"):
-        addon.setSetting("parental_pin", pin.strip())
+def is_kids_category(name: str) -> bool:
+    """Categoria liberada no perfil Kids: infantil pelo nome e nunca adulta."""
+    return bool(_KIDS_CATEGORY.search(_normalize_text(name))) and not is_restricted(
+        category_name=name
+    )
 
 
-def prompt_pin_dialog(heading: str) -> str | None:
-    """Exibe teclado numérico com máscara oculta (***) para inserção de PIN de até 6 dígitos."""
+def _is_valid_pin(pin: str) -> bool:
+    return re.fullmatch(rf"[0-9]{{{PIN_DIGITS}}}", pin) is not None
+
+
+def _saved_pin(addon: object) -> str:
+    """PIN salvo; o que tem letras não serve, porque o teclado do Kodi só digita números."""
+    pin = str(addon.getSetting("parental_pin") or "").strip()
+    return pin if re.fullmatch(r"[0-9]+", pin) else ""
+
+
+def _ask_pin(heading: str) -> str:
     import xbmcgui
 
-    dialog = xbmcgui.Dialog()
     # numeric(tipo, título, valor inicial, esconder o que é digitado)
-    entered = dialog.numeric(0, heading, "", True)
-    if entered is None or entered == "":
-        return None
-    return str(entered).strip()
+    return str(xbmcgui.Dialog().numeric(0, heading, "", True) or "").strip()
+
+
+def create_pin(addon: object) -> bool:
+    from sxtream_core.notifications import notify_error, notify_success
+
+    pin = _ask_pin(f"Crie um PIN de {PIN_DIGITS} dígitos")
+    if not pin:
+        return False
+    if not _is_valid_pin(pin):
+        notify_error("Controle Parental", f"O PIN precisa ter {PIN_DIGITS} dígitos.")
+        return False
+    if _ask_pin("Digite o novo PIN de novo") != pin:
+        notify_error("Controle Parental", "Os PINs digitados não conferem.")
+        return False
+    addon.setSetting("parental_pin", pin)
+    notify_success("Controle Parental", "PIN cadastrado")
+    return True
 
 
 def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bool:
-    """Verifica a senha parental. Se não houver senha cadastrada, solicita a criação inicial."""
-    from sxtream_core.notifications import notify_error, notify_info, notify_success
+    """Pede o PIN; sem PIN cadastrado, pede para criar um."""
+    from sxtream_core.notifications import notify_error, notify_info
 
-    current_pin = get_parental_pin(addon)
-
-    # 1. Caso não haja senha cadastrada ainda -> Solicita criação inicial de 1 a 6 dígitos
-    if not current_pin:
-        notify_info(
-            "Controle Parental", "Cadastre uma senha de até 6 dígitos para proteger o conteúdo."
-        )
-        # Nas configurações do Kodi o campo aceita mais; aqui a regra continua sendo 6 dígitos.
-        new_pin = prompt_pin_dialog("Criar Senha Parental (até 6 dígitos):")
-        if not new_pin or not new_pin.isdigit() or len(new_pin) > MAX_PIN_DIGITS:
-            notify_error("Controle Parental", "Use de 1 a 6 dígitos. Senha não cadastrada.")
-            return False
-
-        confirm_pin = prompt_pin_dialog("Confirme a nova Senha Parental:")
-        if new_pin != confirm_pin:
-            notify_error("Controle Parental", "As senhas digitadas não conferem.")
-            return False
-
-        set_parental_pin(addon, new_pin)
-        notify_success("Controle Parental", "Senha cadastrada com sucesso!")
-        return True
-
-    # 2. Senha existente -> Solicita confirmação com máscara
-    entered_pin = prompt_pin_dialog(f"Digite a Senha Parental ({reason}):")
-    if not entered_pin:
+    saved = _saved_pin(addon)
+    if not saved:
+        return create_pin(addon)
+    entered = _ask_pin(f"Digite o PIN ({reason})")
+    if not entered:
         return False
+    # Até a 1.2.1 o PIN criado era cortado em 6 dígitos, sem avisar.
+    if saved not in (entered, entered[:6]):
+        notify_error("Controle Parental", "PIN incorreto")
+        return False
+    if not _is_valid_pin(saved):
+        notify_info("Controle Parental", f"O PIN agora tem {PIN_DIGITS} dígitos. Crie um novo.")
+        create_pin(addon)
+    return True
 
-    # Versões até a 1.2.1 cortavam em 6 dígitos a senha criada, sem avisar.
-    if current_pin in (entered_pin, entered_pin[:MAX_PIN_DIGITS]):
-        return True
 
-    notify_error("Controle Parental", "Senha incorreta!")
-    return False
+def change_pin(addon: object) -> None:
+    # Sem PIN, ou com um do formato antigo, a própria conferência já pede o novo.
+    had_valid_pin = _is_valid_pin(_saved_pin(addon))
+    if verify_parental_pin(addon, reason="Trocar PIN") and had_valid_pin:
+        create_pin(addon)
+
+
+def ensure_pin(addon: object) -> bool:
+    """Garante que existe um PIN, sem pedir o que já existe."""
+    return bool(_saved_pin(addon)) or create_pin(addon)
 
 
 def verify_settings_access(addon: object) -> bool:
-    """Valida a senha antes de permitir a abertura do menu de configurações do add-on."""
-    current_pin = get_parental_pin(addon)
-    if not current_pin:
-        return True
-    return verify_parental_pin(addon, reason="Acessar Configurações")
+    """Os ajustes só pedem PIN quando há um cadastrado."""
+    return not _saved_pin(addon) or verify_parental_pin(addon, reason="Configurações")

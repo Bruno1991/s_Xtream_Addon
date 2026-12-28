@@ -1,11 +1,10 @@
-"""Progresso de reprodução e PIN, com o Kodi simulado."""
+"""Progresso de reprodução, com o Kodi simulado."""
 
 import sys
 import unittest
 from unittest import mock
 
 import conftest_paths  # noqa: F401
-from sxtream import parental
 
 URL = "http://painel.exemplo/movie/u/p/1.mp4"
 
@@ -64,28 +63,6 @@ class ProgressoTest(unittest.TestCase):
 
     def test_trocar_de_video_nao_mistura_o_progresso(self):
         self.assertEqual(self.gravados((URL, 5.0), ("outro", 800.0)), [(5.0, 1000.0)])
-
-
-class PinTest(unittest.TestCase):
-    def conferir(self, salvo, digitado):
-        gui = mock.MagicMock()
-        numerico = gui.Dialog.return_value.numeric
-        numerico.return_value = digitado
-        addon = mock.Mock()
-        addon.getSetting.return_value = salvo
-        with mock.patch.dict(sys.modules, {"xbmcgui": gui}), mock.patch(
-            "sxtream_core.notifications.notify_error"
-        ):
-            ok = parental.verify_parental_pin(addon)
-        self.assertIs(numerico.call_args.args[3], True)  # digita sem mostrar os números
-        return ok
-
-    def test_pin(self):
-        self.assertTrue(self.conferir("1234", "1234"))
-        self.assertFalse(self.conferir("1234", "4321"))
-        self.assertTrue(self.conferir("12345678", "12345678"))  # escrito nas configurações
-        self.assertFalse(self.conferir("12345678", "123456"))
-        self.assertTrue(self.conferir("123456", "12345678"))  # criado antes, já cortado em 6
 
 
 if __name__ == "__main__":

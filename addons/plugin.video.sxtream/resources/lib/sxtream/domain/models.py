@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+MAIN_PROFILE = "main"  # o mesmo id que o app sXtream usa na sincronização
+KIDS_PROFILE = "kids"
+
 
 @dataclass(frozen=True)
 class Category:

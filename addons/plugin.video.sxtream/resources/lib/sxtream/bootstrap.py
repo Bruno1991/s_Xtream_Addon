@@ -2,14 +2,26 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from contextlib import suppress
+from dataclasses import replace
 
 from sxtream.app.services import AppContainer
 from sxtream.app.sync import ensure_categories_loaded, ensure_streams_loaded
 from sxtream.domain.catalog import first_backdrop
-from sxtream.domain.models import MediaItem
+from sxtream.domain.models import KIDS_PROFILE, MAIN_PROFILE, MediaItem
 from sxtream.events import notify_addon_in_use, notify_data_changed
-from sxtream.navigation_contract import HOME_ENTRIES, SECTION_FIXED_ENTRIES, VALID_SECTIONS
-from sxtream.parental import is_restricted, verify_parental_pin, verify_settings_access
+from sxtream.navigation_contract import (
+    HOME_ENTRIES,
+    KIDS_HOME_ENTRIES,
+    SECTION_FIXED_ENTRIES,
+    VALID_SECTIONS,
+)
+from sxtream.parental import (
+    change_pin,
+    ensure_pin,
+    is_restricted,
+    verify_parental_pin,
+    verify_settings_access,
+)
 from sxtream.routing import Request
 from sxtream.ui.dialogs import show_sync_dialog
 
@@ -304,7 +316,9 @@ def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
     view_mode = getattr(app, "preferred_view_mode", 54)
     init_directory(request.handle, "movies")
 
-    for label, action, section, scope, filename in HOME_ENTRIES:
+    for label, action, section, scope, filename in (
+        KIDS_HOME_ENTRIES if app.is_kids else HOME_ENTRIES
+    ):
         url = request.url(action=action, section=section) if section else request.url(action=action)
         add_folder(
             request.handle,
@@ -315,7 +329,8 @@ def _show_home(request: Request, app: AppContainer, fanart: str) -> None:
             is_folder=action == "section",
             media_type="video",
         )
-    finish_directory(request.handle, content="movies", view_mode=view_mode)
+    # Sem cache: o menu muda conforme o perfil.
+    finish_directory(request.handle, content="movies", view_mode=view_mode, cache=False)
 
 
 def _show_section(request: Request, app: AppContainer, section: str, fanart: str) -> None:
@@ -339,7 +354,7 @@ def _show_section(request: Request, app: AppContainer, section: str, fanart: str
         )
 
     ensure_categories_loaded(app, section)
-    categories = app.live_categories() if section == "live" else app.catalog.get_categories(section)
+    categories = app.live_categories() if section == "live" else app.categories(section)
     folder_icon = _icon("common", "folder.png")
     for cat in categories:
         add_folder(
@@ -375,12 +390,13 @@ def _show_category(
     content_type = "tvshows" if section == "series" else "movies"
     init_directory(request.handle, content_type)
 
-    if is_restricted(category_name=category_name):
+    adult = is_restricted(category_name=category_name)
+    if adult:
         import xbmcaddon
 
         addon = xbmcaddon.Addon()
         if not verify_parental_pin(addon, reason=category_name or "Categoria Adulta"):
-            finish_directory(request.handle, content=content_type, view_mode=view_mode)
+            _close_directory(request.handle)
             return
 
     if section == "live":
@@ -407,7 +423,7 @@ def _show_category(
     else:
         _render_media_items(request, app, section, items, fanart)
 
-    finish_directory(request.handle, content=content_type, view_mode=view_mode)
+    finish_directory(request.handle, content=content_type, view_mode=view_mode, cache=not adult)
 
 
 def _show_series_seasons(
@@ -425,12 +441,13 @@ def _show_series_seasons(
     init_directory(request.handle, "seasons")
 
     cat_name = _item_category_name(app, "series", series_id)
-    if is_restricted(name=series_title, category_name=cat_name):
+    adult = is_restricted(name=series_title, category_name=cat_name)
+    if adult:
         import xbmcaddon
 
         addon = xbmcaddon.Addon()
         if not verify_parental_pin(addon, reason=series_title or cat_name):
-            finish_directory(request.handle, content="seasons", view_mode=view_mode)
+            _close_directory(request.handle)
             return
 
     try:
@@ -487,7 +504,7 @@ def _show_series_seasons(
     except Exception as exc:
         notify_error("sXtream", f"Erro ao obter temporadas: {sanitize_error_message(exc)}")
 
-    finish_directory(request.handle, content="seasons", view_mode=view_mode)
+    finish_directory(request.handle, content="seasons", view_mode=view_mode, cache=not adult)
 
 
 def _show_series_episodes(
@@ -506,12 +523,13 @@ def _show_series_episodes(
     init_directory(request.handle, "episodes")
 
     cat_name = _item_category_name(app, "series", series_id)
-    if is_restricted(name=series_title, category_name=cat_name):
+    adult = is_restricted(name=series_title, category_name=cat_name)
+    if adult:
         import xbmcaddon
 
         addon = xbmcaddon.Addon()
         if not verify_parental_pin(addon, reason=series_title or cat_name):
-            finish_directory(request.handle, content="episodes", view_mode=view_mode)
+            _close_directory(request.handle)
             return
 
     try:
@@ -586,7 +604,84 @@ def _show_series_episodes(
     except Exception as exc:
         notify_error("sXtream", f"Erro ao obter episódios: {sanitize_error_message(exc)}")
 
-    finish_directory(request.handle, content="episodes", view_mode=view_mode)
+    finish_directory(request.handle, content="episodes", view_mode=view_mode, cache=not adult)
+
+
+def _close_directory(handle: int, succeeded: bool = False) -> None:
+    """Encerra o pedido de lista do Kodi sem mostrar nada."""
+    if handle >= 0:
+        import xbmcplugin
+
+        xbmcplugin.endOfDirectory(
+            handle, succeeded=succeeded, updateListing=False, cacheToDisc=False
+        )
+
+
+def _wants_adult(request: Request) -> bool:
+    return request.params.get("adult") == "1"
+
+
+def _lock_adult(
+    request: Request,
+    app: AppContainer,
+    section: str,
+    items: Sequence[MediaItem],
+    fanart: str,
+    link: dict[str, str],
+) -> Sequence[MediaItem] | None:
+    """Troca os títulos adultos por um item com cadeado, que os mostra depois do PIN.
+
+    Devolve o que a lista deve mostrar, ou ``None`` se o PIN não foi confirmado.
+    """
+    from sxtream.ui.directory import add_folder
+
+    visible, adult = app.split_adult(section, items)
+    if _wants_adult(request):
+        import xbmcaddon
+
+        if verify_parental_pin(xbmcaddon.Addon(), reason="Conteúdo adulto"):
+            return adult
+        _close_directory(request.handle)
+        return None
+    if adult:
+        add_folder(
+            request.handle,
+            f"Conteúdo adulto ({len(adult)})",
+            request.url(**link, adult="1"),
+            icon=_icon("common", "cadeado.png"),
+            fanart=fanart,
+            is_folder=True,
+            media_type="video",
+        )
+    return visible
+
+
+def _switch_profile(app: AppContainer, addon: object) -> None:
+    """Entra no Kids, que exige um PIN criado, ou sai dele com o PIN."""
+    import xbmc
+
+    if app.is_kids:
+        allowed = verify_parental_pin(addon, reason="Sair do Perfil Kids")
+    else:
+        allowed = ensure_pin(addon)
+    if allowed:
+        addon.setSetting("active_profile", MAIN_PROFILE if app.is_kids else KIDS_PROFILE)
+        xbmc.executebuiltin("Container.Refresh")
+
+
+def _is_allowed_in_profile(request: Request, app: AppContainer) -> bool:
+    """Confere o link em si: atalho do Kodi ou lista antiga não pode furar o perfil Kids."""
+    if not app.is_kids:
+        return True
+    params = request.params
+    section = params.get("section", "live")
+    if request.action == "category":
+        return app.is_category_allowed(section, params.get("category_id", ""))
+    if request.action.startswith("series_") or (request.action == "play" and section == "series"):
+        return app.is_item_allowed("series", params.get("series_id", ""))
+    if "stream_id" in params:
+        return app.is_item_allowed(section, params["stream_id"])
+    return True
 
 
 def _show_search(request: Request, app: AppContainer, section: str, fanart: str) -> None:
@@ -616,16 +711,22 @@ def _show_search(request: Request, app: AppContainer, section: str, fanart: str)
         return
 
     init_directory(request.handle, content_type)
-    items = app.catalog.search_media(section, query, limit=300 if section == "live" else 100)
+    items = app.search(section, query)
     if not items:
         from sxtream_core.notifications import notify_info
 
         notify_info("sXtream", f"Nada encontrado para '{query}'")
+    link = {"action": "search", "section": section, "query": query}
+    shown = _lock_adult(request, app, section, items, fanart, link)
+    if shown is None:
+        return
     if section == "live":
-        _render_live_channels(request, app, app.live_channels(items), fanart)
+        _render_live_channels(request, app, app.live_channels(shown), fanart)
     else:
-        _render_media_items(request, app, section, items, fanart)
-    finish_directory(request.handle, content=content_type, view_mode=view_mode)
+        _render_media_items(request, app, section, shown, fanart)
+    finish_directory(
+        request.handle, content=content_type, view_mode=view_mode, cache=not _wants_adult(request)
+    )
 
 
 def _show_favorites(request: Request, app: AppContainer, section: str, fanart: str) -> None:
@@ -636,11 +737,17 @@ def _show_favorites(request: Request, app: AppContainer, section: str, fanart: s
     init_directory(request.handle, content_type)
 
     items = app.catalog.get_favorites(section)
+    link = {"action": "favorites", "section": section}
+    shown = _lock_adult(request, app, section, items, fanart, link)
+    if shown is None:
+        return
     if section == "live":
-        _render_live_channels(request, app, [(item,) for item in items], fanart, exact=True)
+        _render_live_channels(request, app, [(item,) for item in shown], fanart, exact=True)
     else:
-        _render_media_items(request, app, section, items, fanart)
-    finish_directory(request.handle, content=content_type, view_mode=view_mode)
+        _render_media_items(request, app, section, shown, fanart)
+    finish_directory(
+        request.handle, content=content_type, view_mode=view_mode, cache=not _wants_adult(request)
+    )
 
 
 def _fail_playable(handle: int) -> None:
@@ -724,6 +831,17 @@ def run(argv: list[str]) -> None:
     fanart = addon.getAddonInfo("fanart")
 
     app = AppContainer(load_settings())
+    if app.is_kids:
+        request = replace(request, profile=KIDS_PROFILE)
+        if not _is_allowed_in_profile(request, app):
+            from sxtream_core.notifications import notify_info
+
+            notify_info("sXtream", "Fora do Perfil Kids")
+            if request.action == "play":
+                _fail_playable(request.handle)
+            else:
+                _close_directory(request.handle)
+            return
 
     if request.action in {"", "home"}:
         _show_home(request, app, fanart)
@@ -781,29 +899,25 @@ def run(argv: list[str]) -> None:
             return
 
     if request.action in {"settings", "open_settings"}:
-        if request.handle >= 0:
-            import xbmcplugin
-
-            xbmcplugin.endOfDirectory(
-                request.handle,
-                succeeded=False,
-                updateListing=False,
-                cacheToDisc=False,
-            )
+        _close_directory(request.handle)
         if verify_settings_access(addon):
             addon.openSettings()
         return
 
-    if request.action == "sync":
-        if request.handle >= 0:
-            import xbmcplugin
+    if request.action == "switch_profile":
+        _close_directory(request.handle)
+        _switch_profile(app, addon)
+        return
 
-            xbmcplugin.endOfDirectory(
-                request.handle,
-                succeeded=True,
-                updateListing=False,
-                cacheToDisc=False,
-            )
+    if request.action == "change_pin":
+        _close_directory(request.handle)
+        change_pin(addon)
+        return
+
+    if request.action == "sync":
+        _close_directory(request.handle, succeeded=True)
+        if app.is_kids and not verify_parental_pin(addon, reason="Sincronizar Dados"):
+            return
         show_sync_dialog(app)
         return
 

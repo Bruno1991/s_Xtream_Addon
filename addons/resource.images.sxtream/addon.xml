@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="resource.images.sxtream" name="sXtream Artwork" version="1.0.5" provider-name="Saile">
+<addon id="resource.images.sxtream" name="sXtream Artwork" version="1.0.6" provider-name="Saile">
   <extension point="kodi.resource.images" compile="false" />
   <extension point="xbmc.addon.metadata">
     <summary lang="pt_BR">Artes compartilhadas do ecossistema sXtream.</summary>
@@ -7,7 +7,7 @@
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
     <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-    <news>1.0.5 - Glifos de menu e de notificacao redesenhados em branco.</news>
+    <news>1.0.6 - Icones do Perfil Kids e do conteudo com PIN.</news>
     <assets>
       <icon>icon.png</icon>
       <fanart>fanart.jpg</fanart>

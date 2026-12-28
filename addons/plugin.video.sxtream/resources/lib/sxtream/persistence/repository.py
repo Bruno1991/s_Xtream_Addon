@@ -5,11 +5,11 @@ import re
 import sqlite3
 import time
 from calendar import timegm
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import suppress
 from typing import Any
 
-from sxtream.domain.models import Category, MediaItem
+from sxtream.domain.models import MAIN_PROFILE, Category, MediaItem
 from sxtream.persistence.database import Database
 
 # Depois disso, um aparelho que ficou desligado pode devolver o favorito removido.
@@ -33,10 +33,14 @@ def _now_text() -> str:
 
 
 class CatalogRepository:
-    """Encapsula operações de leitura e escrita do banco de dados local do sXtream."""
+    """Encapsula operações de leitura e escrita do banco de dados local do sXtream.
 
-    def __init__(self, db: Database) -> None:
+    Favoritos e progresso são do ``profile``; a sincronização usa sempre o perfil principal.
+    """
+
+    def __init__(self, db: Database, profile: str = MAIN_PROFILE) -> None:
         self.db = db
+        self.profile = profile
 
     @staticmethod
     def _media_item_from_row(row: sqlite3.Row) -> MediaItem:
@@ -242,11 +246,21 @@ class CatalogRepository:
             row = connection.execute(sql, (media_type, item_id)).fetchone()
         return str(row["name"]) if row and row["name"] else ""
 
-    def search_media(self, media_type: str, query: str, limit: int = 100) -> list[MediaItem]:
-        """Pesquisa itens de mídia usando FTS5 e busca normalizada insensível a acentos."""
+    def search_media(
+        self,
+        media_type: str,
+        query: str,
+        limit: int = 100,
+        category_ids: Collection[str] | None = None,
+    ) -> list[MediaItem]:
+        """Pesquisa com FTS5 e sem acentos; ``category_ids`` restringe às categorias dadas."""
         cleaned_query = query.strip()
-        if not cleaned_query:
+        if not cleaned_query or (category_ids is not None and not category_ids):
             return []
+        only = ""
+        if category_ids is not None:
+            only = f"AND m.category_id IN ({','.join('?' * len(category_ids))})"
+        categories = tuple(category_ids or ())
 
         from sxtream_epg import normalize_channel_name, normalize_search_term
 
@@ -260,10 +274,10 @@ class CatalogRepository:
         results_by_id: dict[tuple[str, str], MediaItem] = {}
 
         if getattr(self.db, "fts_available", False):
-            fts_sql = """
+            fts_sql = f"""
             SELECT m.* FROM media_items m
             JOIN media_items_fts f ON m.rowid = f.rowid
-            WHERE f.media_type = ? AND media_items_fts MATCH ?
+            WHERE f.media_type = ? AND media_items_fts MATCH ? {only}
             ORDER BY rank
             LIMIT ?
             """
@@ -273,20 +287,20 @@ class CatalogRepository:
                     fts_query = " ".join(f'"{token}"*' for token in tokens)
                     with self.db.connect() as connection:
                         for row in connection.execute(
-                            fts_sql, (media_type, fts_query, limit)
+                            fts_sql, (media_type, fts_query, *categories, limit)
                         ).fetchall():
                             item = self._media_item_from_row(row)
                             results_by_id[(item.media_type, item.item_id)] = item
 
-        fallback_sql = """
-        SELECT * FROM media_items
+        fallback_sql = f"""
+        SELECT * FROM media_items m
         WHERE media_type = ?
           AND (
             name LIKE ?
             OR source_name LIKE ?
             OR (? != '' AND normalized_name LIKE ?)
             OR (? != '' AND normalized_name LIKE ?)
-          )
+          ) {only}
         ORDER BY name COLLATE NOCASE LIMIT ?
         """
         with suppress(Exception), self.db.connect() as connection:
@@ -300,6 +314,7 @@ class CatalogRepository:
                     f"%{normalized_query}%",
                     unaccented_query,
                     f"%{unaccented_query}%",
+                    *categories,
                     limit,
                 ),
             ).fetchall()
@@ -314,19 +329,20 @@ class CatalogRepository:
         sql = """
         SELECT m.* FROM media_items m
         JOIN favorites f ON m.media_type = f.media_type AND m.item_id = f.item_id
-        WHERE m.media_type = ?
+        WHERE m.media_type = ? AND f.profile_id = ?
         ORDER BY f.created_at DESC
         """
         with self.db.connect() as connection:
-            rows = connection.execute(sql, (media_type,)).fetchall()
+            rows = connection.execute(sql, (media_type, self.profile)).fetchall()
         return [self._media_item_from_row(row) for row in rows]
 
     def get_favorite_ids(self, media_type: str) -> list[str]:
         """Retorna o estado de favoritos mesmo quando o catálogo estiver temporariamente vazio."""
         with self.db.connect() as connection:
             rows = connection.execute(
-                "SELECT item_id FROM favorites WHERE media_type = ? ORDER BY created_at",
-                (media_type,),
+                "SELECT item_id FROM favorites "
+                "WHERE profile_id = ? AND media_type = ? ORDER BY created_at",
+                (self.profile, media_type),
             ).fetchall()
         return [str(row["item_id"]) for row in rows]
 
@@ -334,45 +350,46 @@ class CatalogRepository:
         """Adiciona aos favoritos se não existir, ou remove se já existir."""
         with self.db.connect() as connection:
             exists = connection.execute(
-                "SELECT 1 FROM favorites WHERE media_type = ? AND item_id = ?",
-                (media_type, item_id),
+                "SELECT 1 FROM favorites WHERE profile_id = ? AND media_type = ? AND item_id = ?",
+                (self.profile, media_type, item_id),
             ).fetchone()
             if exists:
-                self._delete_favorite(connection, media_type, item_id, _now_text())
+                self._delete_favorite(connection, self.profile, media_type, item_id, _now_text())
             else:
-                self._insert_favorite(connection, media_type, item_id, _now_text())
+                self._insert_favorite(connection, self.profile, media_type, item_id, _now_text())
             return not exists
 
     def add_favorite(self, media_type: str, item_id: str) -> None:
         """Adiciona um favorito de modo idempotente, sem remover registros existentes."""
         with self.db.connect() as connection:
-            self._insert_favorite(connection, media_type, item_id, _now_text())
+            self._insert_favorite(connection, self.profile, media_type, item_id, _now_text())
 
     @staticmethod
     def _insert_favorite(
-        connection: sqlite3.Connection, media_type: str, item_id: str, when: str
+        connection: sqlite3.Connection, profile: str, media_type: str, item_id: str, when: str
     ) -> None:
         connection.execute(
-            "INSERT OR IGNORE INTO favorites (media_type, item_id, created_at) VALUES (?, ?, ?)",
-            (media_type, item_id, when),
+            "INSERT OR IGNORE INTO favorites (profile_id, media_type, item_id, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (profile, media_type, item_id, when),
         )
         connection.execute(
-            "DELETE FROM favorite_removals WHERE media_type = ? AND item_id = ?",
-            (media_type, item_id),
+            "DELETE FROM favorite_removals WHERE profile_id = ? AND media_type = ? AND item_id = ?",
+            (profile, media_type, item_id),
         )
 
     @staticmethod
     def _delete_favorite(
-        connection: sqlite3.Connection, media_type: str, item_id: str, when: str
+        connection: sqlite3.Connection, profile: str, media_type: str, item_id: str, when: str
     ) -> None:
         connection.execute(
-            "DELETE FROM favorites WHERE media_type = ? AND item_id = ?",
-            (media_type, item_id),
+            "DELETE FROM favorites WHERE profile_id = ? AND media_type = ? AND item_id = ?",
+            (profile, media_type, item_id),
         )
         connection.execute(
-            "INSERT OR REPLACE INTO favorite_removals (media_type, item_id, removed_at) "
-            "VALUES (?, ?, ?)",
-            (media_type, item_id, when),
+            "INSERT OR REPLACE INTO favorite_removals "
+            "(profile_id, media_type, item_id, removed_at) VALUES (?, ?, ?, ?)",
+            (profile, media_type, item_id, when),
         )
 
     # ---------- Sincronização entre aparelhos ----------
@@ -383,15 +400,18 @@ class CatalogRepository:
         SELECT f.media_type, f.item_id, f.created_at, m.name, m.icon
         FROM favorites f
         JOIN media_items m ON m.media_type = f.media_type AND m.item_id = f.item_id
+        WHERE f.profile_id = ?
         ORDER BY f.created_at DESC
         """
         with self.db.connect() as connection:
-            rows = connection.execute(sql).fetchall()
+            rows = connection.execute(sql, (MAIN_PROFILE,)).fetchall()
         return [{**dict(row), "added_ms": _text_to_millis(row["created_at"])} for row in rows]
 
     def favorite_removals(self) -> list[dict[str, Any]]:
         with self.db.connect() as connection:
-            rows = connection.execute("SELECT * FROM favorite_removals").fetchall()
+            rows = connection.execute(
+                "SELECT * FROM favorite_removals WHERE profile_id = ?", (MAIN_PROFILE,)
+            ).fetchall()
         return [{**dict(row), "removed_ms": _text_to_millis(row["removed_at"])} for row in rows]
 
     def merge_favorites(
@@ -405,24 +425,32 @@ class CatalogRepository:
         with self.db.connect() as connection:
             favorites = {
                 (row["media_type"], row["item_id"]): _text_to_millis(row["created_at"])
-                for row in connection.execute("SELECT * FROM favorites")
+                for row in connection.execute(
+                    "SELECT * FROM favorites WHERE profile_id = ?", (MAIN_PROFILE,)
+                )
             }
             removals = {
                 (row["media_type"], row["item_id"]): _text_to_millis(row["removed_at"])
-                for row in connection.execute("SELECT * FROM favorite_removals")
+                for row in connection.execute(
+                    "SELECT * FROM favorite_removals WHERE profile_id = ?", (MAIN_PROFILE,)
+                )
             }
             for media_type, item_id, when in added:
                 key = (media_type, item_id)
                 if key in favorites or when < removals.get(key, 0):
                     continue
-                self._insert_favorite(connection, media_type, item_id, _millis_to_text(when))
+                self._insert_favorite(
+                    connection, MAIN_PROFILE, media_type, item_id, _millis_to_text(when)
+                )
                 favorites[key] = when
                 count_added += 1
             for media_type, item_id, when in removed:
                 key = (media_type, item_id)
                 if when <= favorites.get(key, 0) or when <= removals.get(key, 0):
                     continue
-                self._delete_favorite(connection, media_type, item_id, _millis_to_text(when))
+                self._delete_favorite(
+                    connection, MAIN_PROFILE, media_type, item_id, _millis_to_text(when)
+                )
                 count_removed += key in favorites
             connection.execute("DELETE FROM favorite_removals WHERE removed_at < ?", (oldest,))
         return count_added, count_removed
@@ -455,12 +483,12 @@ class CatalogRepository:
         LEFT JOIN episode_refs e ON p.media_type = 'series' AND e.item_id = p.item_id
         JOIN media_items m ON m.media_type = p.media_type
             AND m.item_id = CASE WHEN p.media_type = 'series' THEN e.series_id ELSE p.item_id END
-        WHERE p.media_type IN ('vod', 'series')
+        WHERE p.profile_id = ? AND p.media_type IN ('vod', 'series')
         ORDER BY p.updated_at DESC
         LIMIT ?
         """
         with self.db.connect() as connection:
-            rows = connection.execute(sql, (limit,)).fetchall()
+            rows = connection.execute(sql, (MAIN_PROFILE, limit)).fetchall()
         return [{**dict(row), "updated_ms": _text_to_millis(row["updated_at"])} for row in rows]
 
     def merge_progress(self, entries: Sequence[dict[str, Any]]) -> int:
@@ -469,15 +497,18 @@ class CatalogRepository:
         with self.db.connect() as connection:
             for entry in entries:
                 row = connection.execute(
-                    "SELECT updated_at FROM playback_progress WHERE media_type = ? AND item_id = ?",
-                    (entry["media_type"], entry["item_id"]),
+                    "SELECT updated_at FROM playback_progress "
+                    "WHERE profile_id = ? AND media_type = ? AND item_id = ?",
+                    (MAIN_PROFILE, entry["media_type"], entry["item_id"]),
                 ).fetchone()
                 if row and _text_to_millis(row["updated_at"]) >= entry["updated_ms"]:
                     continue
                 connection.execute(
                     "INSERT OR REPLACE INTO playback_progress "
-                    "(media_type, item_id, position, total, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    "(profile_id, media_type, item_id, position, total, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
                     (
+                        MAIN_PROFILE,
                         entry["media_type"],
                         entry["item_id"],
                         entry["position"],
@@ -526,21 +557,27 @@ class CatalogRepository:
     ) -> None:
         """Registra o progresso de reprodução em segundos."""
         sql = """
-        INSERT INTO playback_progress (media_type, item_id, position, total, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (media_type, item_id) DO UPDATE SET
+        INSERT INTO playback_progress
+            (profile_id, media_type, item_id, position, total, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (profile_id, media_type, item_id) DO UPDATE SET
             position = excluded.position,
             total = excluded.total,
             updated_at = excluded.updated_at
         """
         with self.db.connect() as connection:
-            connection.execute(sql, (media_type, item_id, position, total, _now_text()))
+            connection.execute(
+                sql, (self.profile, media_type, item_id, position, total, _now_text())
+            )
 
     def get_playback_progress(self, media_type: str, item_id: str) -> dict[str, float] | None:
         """Recupera o progresso de reprodução (posição e duração total)."""
-        sql = "SELECT position, total FROM playback_progress WHERE media_type = ? AND item_id = ?"
+        sql = (
+            "SELECT position, total FROM playback_progress "
+            "WHERE profile_id = ? AND media_type = ? AND item_id = ?"
+        )
         with self.db.connect() as connection:
-            row = connection.execute(sql, (media_type, item_id)).fetchone()
+            row = connection.execute(sql, (self.profile, media_type, item_id)).fetchone()
             if row:
                 return {"position": float(row["position"]), "total": float(row["total"])}
             return None

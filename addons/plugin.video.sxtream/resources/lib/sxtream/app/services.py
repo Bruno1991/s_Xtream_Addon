@@ -5,13 +5,14 @@ Keep Kodi imports out of this package so services remain unit-testable.
 
 from __future__ import annotations
 
-import os
 import time
 from collections.abc import Sequence
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from sxtream.persistence.database import Database
+from sxtream.domain.models import KIDS_PROFILE, MAIN_PROFILE, Category
+from sxtream.parental import is_kids_category, is_restricted
+from sxtream.persistence.database import Database, open_account_database
 from sxtream.persistence.repository import CatalogRepository
 from sxtream.providers.xtream.client import XtreamClient
 
@@ -65,16 +66,67 @@ class AppContainer:
     @property
     def database(self) -> Database:
         if self._database is None:
-            db_path = os.path.join(self.settings.get("profile_path", ""), "sxtream.db")
-            self._database = Database(db_path)
-            self._database.initialize()
+            self._database = open_account_database(
+                self.settings.get("profile_path", ""),
+                self.settings.get("xtream_username", "").strip(),
+                self.settings.get("xtream_password", "").strip(),
+            )
         return self._database
 
     @property
     def catalog(self) -> CatalogRepository:
         if self._catalog_repo is None:
-            self._catalog_repo = CatalogRepository(self.database)
+            self._catalog_repo = CatalogRepository(self.database, self.profile)
         return self._catalog_repo
+
+    @property
+    def profile(self) -> str:
+        return KIDS_PROFILE if self.is_kids else MAIN_PROFILE
+
+    @property
+    def is_kids(self) -> bool:
+        return self.settings.get("active_profile") == KIDS_PROFILE
+
+    def categories(self, section: str) -> list[Category]:
+        """Categorias que o perfil ativo pode ver; no Kids, só as infantis."""
+        categories = self.catalog.get_categories(section)
+        if self.is_kids:
+            return [category for category in categories if is_kids_category(category.name)]
+        return categories
+
+    def is_category_allowed(self, section: str, category_id: str) -> bool:
+        return not self.is_kids or category_id in {
+            category.category_id for category in self.categories(section)
+        }
+
+    def is_item_allowed(self, section: str, item_id: str) -> bool:
+        """No Kids, só o que está no catálogo, em categoria infantil e sem nome adulto."""
+        if not self.is_kids:
+            return True
+        item = self.catalog.get_media_item(section, item_id)
+        return (
+            item is not None
+            and self.is_category_allowed(section, item.category_id)
+            and not is_restricted(name=item.name)
+        )
+
+    def search(self, section: str, query: str) -> list[MediaItem]:
+        allowed = {c.category_id for c in self.categories(section)} if self.is_kids else None
+        limit = 300 if section == "live" else 100  # ao vivo junta as qualidades depois
+        return self.catalog.search_media(section, query, limit, category_ids=allowed)
+
+    def split_adult(
+        self, section: str, items: Sequence[MediaItem]
+    ) -> tuple[list[MediaItem], list[MediaItem]]:
+        """Separa o conteúdo adulto, que só aparece com o PIN."""
+        names = {c.category_id: c.name for c in self.catalog.get_categories(section)}
+        adult_categories = {id_ for id_, name in names.items() if is_restricted(category_name=name)}
+        open_items: list[MediaItem] = []
+        adult_items: list[MediaItem] = []
+        for item in items:
+            adult = item.category_id in adult_categories or is_restricted(name=item.name)
+            (adult_items if adult else open_items).append(item)
+        return open_items, adult_items
 
     @property
     def preferred_view_mode(self) -> int:
@@ -238,10 +290,9 @@ class AppContainer:
 
     def live_categories(self) -> list[LiveCategory]:
         from sxtream.domain.live_channels import merge_live_categories
-        from sxtream.parental import is_restricted
 
         return merge_live_categories(
-            self.catalog.get_categories("live"),
+            self.categories("live"),
             is_adult=lambda name: is_restricted(category_name=name),
         )
 
@@ -250,7 +301,6 @@ class AppContainer:
     ) -> LiveCategory:
         """Categoria exibida que contém ``category_id``, mesmo que ele tenha sido unido a outro."""
         from sxtream.domain.live_channels import LiveCategory
-        from sxtream.domain.models import Category
 
         for category in self.live_categories() if categories is None else categories:
             if any(member.category_id == category_id for member in category.members):

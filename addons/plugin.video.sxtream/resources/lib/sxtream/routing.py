@@ -9,6 +9,8 @@ class Request:
     base_url: str
     handle: int
     params: dict[str, str]
+    # Vai em todo link gerado; distingue os perfis no cache de listas do Kodi.
+    profile: str = ""
 
     @property
     def action(self) -> str:
@@ -23,4 +25,6 @@ class Request:
 
     def url(self, **params: object) -> str:
         clean = {key: str(value) for key, value in params.items() if value is not None}
+        if self.profile:
+            clean["profile"] = self.profile
         return f"{self.base_url}?{urlencode(clean)}"

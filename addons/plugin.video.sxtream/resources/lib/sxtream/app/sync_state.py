@@ -1,6 +1,6 @@
 """Converte os dados do add-on para o ``SyncSnapshot`` do app sXtream, e de volta.
 
-O app organiza tudo por perfil e o add-on não tem perfis: aqui vale o perfil principal.
+O app organiza tudo por perfil; aqui vale só o principal (o Kids do add-on fica no aparelho).
 A lista ``profiles`` vai vazia para não renomear nem trocar o avatar do perfil no app.
 """
 
@@ -9,10 +9,11 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
+from sxtream.domain.models import MAIN_PROFILE
+
 if TYPE_CHECKING:
     from sxtream.persistence.repository import CatalogRepository
 
-MAIN_PROFILE = "main"
 MEDIA_TYPES = ("live", "vod", "series")
 MAX_PROGRESS = 120  # mesmo limite do app
 WATCHED_RATIO = 0.95

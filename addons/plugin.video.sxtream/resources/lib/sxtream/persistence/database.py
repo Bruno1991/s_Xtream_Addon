@@ -3,9 +3,41 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
+from hashlib import sha256
 from pathlib import Path
 
-CURRENT_SCHEMA_VERSION = 8
+CURRENT_SCHEMA_VERSION = 9
+
+# Dados de cada perfil (principal e Kids).
+_PROFILE_TABLES = {
+    "favorites": """
+CREATE TABLE IF NOT EXISTS favorites (
+    profile_id TEXT NOT NULL DEFAULT 'main',
+    media_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (profile_id, media_type, item_id)
+)""",
+    # Remoções: sem elas a sincronização traria de volta o favorito apagado.
+    "favorite_removals": """
+CREATE TABLE IF NOT EXISTS favorite_removals (
+    profile_id TEXT NOT NULL DEFAULT 'main',
+    media_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    removed_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, media_type, item_id)
+)""",
+    "playback_progress": """
+CREATE TABLE IF NOT EXISTS playback_progress (
+    profile_id TEXT NOT NULL DEFAULT 'main',
+    media_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    position REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (profile_id, media_type, item_id)
+)""",
+}
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -45,34 +77,10 @@ ON media_items(media_type, category_id, name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_media_items_search
 ON media_items(media_type, name COLLATE NOCASE);
 
-CREATE TABLE IF NOT EXISTS favorites (
-    media_type TEXT NOT NULL,
-    item_id TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (media_type, item_id)
-);
-
--- Remoções: sem elas a sincronização traria de volta o favorito apagado.
-CREATE TABLE IF NOT EXISTS favorite_removals (
-    media_type TEXT NOT NULL,
-    item_id TEXT NOT NULL,
-    removed_at TEXT NOT NULL,
-    PRIMARY KEY (media_type, item_id)
-);
-
 CREATE TABLE IF NOT EXISTS catalog_sync_state (
     media_type TEXT PRIMARY KEY,
     generation_id INTEGER NOT NULL,
     completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS playback_progress (
-    media_type TEXT NOT NULL,
-    item_id TEXT NOT NULL,
-    position REAL NOT NULL DEFAULT 0,
-    total REAL NOT NULL DEFAULT 0,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (media_type, item_id)
 );
 
 -- A que série pertence o episódio (o progresso guarda só o id do episódio).
@@ -101,6 +109,8 @@ CREATE TABLE IF NOT EXISTS tmdb_season_cache (
     PRIMARY KEY (series_name, season_num)
 );
 """
+
+SCHEMA += ";".join(_PROFILE_TABLES.values()) + ";"
 
 _FTS_TRIGGERS = ("trg_media_items_ai", "trg_media_items_ad", "trg_media_items_au")
 
@@ -167,12 +177,28 @@ def _ensure_covering_indexes(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_favorites_order "
-        "ON favorites(media_type, created_at DESC, item_id)"
+        "ON favorites(profile_id, media_type, created_at DESC, item_id)"
     )
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_categories_order "
         "ON categories(media_type, name COLLATE NOCASE)"
     )
+
+
+def _split_by_profile(connection: sqlite3.Connection) -> None:
+    """Versão 9: o que já existe passa a ser do perfil principal; ou muda tudo, ou nada."""
+    connection.commit()
+    connection.execute("BEGIN IMMEDIATE")
+    for table, create in _PROFILE_TABLES.items():
+        columns = [row["name"] for row in connection.execute(f"PRAGMA table_info({table})")]
+        if "profile_id" in columns:
+            continue  # o serviço e o plugin podem abrir o banco antigo ao mesmo tempo
+        names = ", ".join(columns)
+        connection.execute(f"ALTER TABLE {table} RENAME TO {table}_v8")
+        connection.execute(create)
+        connection.execute(f"INSERT INTO {table} ({names}) SELECT {names} FROM {table}_v8")
+        connection.execute(f"DROP TABLE {table}_v8")
+    connection.execute("UPDATE schema_version SET version = 9")
 
 
 def _setup_fts(connection: sqlite3.Connection) -> bool:
@@ -360,11 +386,40 @@ class Database:
                     vod_updates,
                 )
 
-            connection.execute(
-                "UPDATE schema_version SET version = ?",
-                (CURRENT_SCHEMA_VERSION,),
-            )
+            connection.execute("UPDATE schema_version SET version = ?", (8,))
             if self.fts_available:
                 _rebuild_fts(connection)
 
+        if version < 9:
+            _split_by_profile(connection)
+
         _ensure_covering_indexes(connection)
+
+
+def open_account_database(folder: str | Path, username: str, password: str) -> Database:
+    """Banco da conta: cada uma tem catálogo, favoritos e progresso próprios.
+
+    ``sxtream.db`` fica com a primeira conta que o usar, o que preserva os dados de quem já
+    tinha o add-on. A conta é o usuário e a senha, como na sincronização: o endereço pode mudar.
+    """
+    account = ""
+    if username and password:
+        account = sha256(f"sxtream|{username}|{password}".encode()).hexdigest()[:16]
+
+    first = Database(Path(folder) / "sxtream.db")
+    first.initialize()
+    with first.connect() as connection:
+        query = "SELECT value FROM user_preferences WHERE key = 'account'"
+        owner = connection.execute(query).fetchone()
+        if owner is None and account:
+            # OR IGNORE: o serviço e o plugin podem chegar aqui juntos.
+            connection.execute(
+                "INSERT OR IGNORE INTO user_preferences (key, value) VALUES ('account', ?)",
+                (account,),
+            )
+            owner = connection.execute(query).fetchone()
+    if owner is None or owner["value"] == account:
+        return first
+    database = Database(Path(folder) / f"sxtream-{account or 'sem-conta'}.db")
+    database.initialize()
+    return database
