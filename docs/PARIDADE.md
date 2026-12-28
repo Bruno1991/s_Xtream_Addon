@@ -4,7 +4,7 @@ Meta de produto: o add-on do Kodi (`s_Xtream_Addon`) e o app Android
 (`../s_Xtream_App`) devem oferecer **as mesmas funcionalidades**, cada um com as
 particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 
-> Levantada no código em 28/12/2026 (add-on 1.2.0, app 1.2.1); não é validação em
+> Levantada no código em 28/12/2026 (add-on 1.2.1, app 1.2.3); não é validação em
 > aparelho. Legenda: ✅ existe · 🟡 parcial · ⬜ não existe.
 
 ## Matriz de funcionalidades
@@ -32,7 +32,7 @@ particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 
 ## Sincronização add-on ↔ app
 
-Os dois usam o mesmo protocolo (v2): descoberta por UDP 48621 e troca por TCP com
+Os dois usam o mesmo protocolo (v3): descoberta por UDP 48621 e troca por TCP com
 AES-256-GCM. A chave sai de usuário + senha, então só aparelhos da mesma
 conta se enxergam. No add-on: `app/lan_sync.py`, `app/sync_state.py` e
 `infrastructure/aes_gcm.py`; no app: `core/sync-lan` e `core/sync-model`.
