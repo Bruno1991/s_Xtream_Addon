@@ -44,7 +44,8 @@ app/
   lan_sync.py          protocolo de sincronização, o mesmo do app sXtream (puro)
   sync_state.py        favoritos/progresso <-> SyncSnapshot do app (puro)
   backup.py            exportar/importar favoritos em arquivo
-service.py             serviço do Kodi: responde e sincroniza em segundo plano
+events.py              avisos do plugin para o serviço (leve: roda a cada clique)
+service.py             serviço do Kodi: rede local e atualização do catálogo e do guia
 ```
 
 ### Fronteira "fala com o Kodi" × "puro"
@@ -68,6 +69,13 @@ add-ons abrirem na mesma view sem duplicar código).
 `providers/` (Claro TV+, XMLTV e Xtream), `normalizer` (limpeza e canonicalização
 de nomes de canais, com remoção de acentos, tags de qualidade e redundância),
 `database`/`repository` (SQLite, resolução em lote sem N+1), `service` e `models`.
+
+## Atualização em segundo plano
+
+Ao abrir o add-on, o plugin só avisa (`events.notify_addon_in_use`). O serviço confere o que
+venceu e baixa uma parte por vez (ao vivo, filmes, séries, guia), nunca durante um vídeo; a que
+falhar só é tentada de novo depois de 5 minutos. As telas abrem sempre do que está salvo.
+Resposta ruim do painel não apaga nada (`app/sync.py: sync_section_catalog`).
 
 ## Fluxo de reprodução (resumo)
 

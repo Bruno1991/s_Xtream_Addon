@@ -9,7 +9,7 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
 - **Nunca** são registradas em log, exceção ou commit. A URL de stream contém
   usuário/senha por exigência do protocolo Xtream — por isso o `http.py` levanta
   uma exceção genérica ("Falha ao conectar ao servidor IPTV") em vez de propagar
-  a `HTTPError`/URL original, e o `probe_stream` não registra a URL.
+  a `HTTPError`/URL original.
 - Mensagens de erro exibidas ao usuário passam por
   `sxtream_core.notifications.sanitize_error_message`, que remove URLs, pares
   `chave=valor` sensíveis e caminhos locais. Coberto por teste.
@@ -43,11 +43,11 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
 
 ## Sincronização LAN
 
-- `app/lan_sync.py` descobre pares e sincroniza **favoritos de canais** por UDP na
-  rede local (bind em todas as interfaces, por design). Há verificação de
-  `addon_id`, `device_id` e `protocol_version`, mas **não há autenticação** entre
-  pares: o modelo de confiança é a própria LAN e o impacto é baixo (apenas
-  favoritos). Melhoria futura possível: segredo compartilhado opcional.
+- `app/lan_sync.py` descobre aparelhos por UDP e troca **favoritos e progresso** por TCP na
+  rede local, no mesmo protocolo (v3) do app sXtream.
+- Tudo é cifrado e autenticado com AES-256-GCM. A chave sai do usuário e da senha da conta:
+  quem não tem os dois não lê nem altera nada. Os aparelhos da conta confiam uns nos outros.
+- O log mostra só contagens, nunca dados da conta.
 
 ## Limites de recurso
 

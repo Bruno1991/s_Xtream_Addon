@@ -15,9 +15,17 @@ versionamento [SemVer](https://semver.org/lang/pt-BR/).
 ### Alterado
 - O limite de qualidade e de banda passa a valer; "Automática" vai até Full HD.
 - Favoritar vale para o canal em qualquer qualidade; os favoritos mostram a qualidade.
+- Catálogo e guia são atualizados pelo serviço, uma parte por vez e nunca durante um vídeo.
+  As categorias salvas abrem na hora, mesmo com o servidor fora.
 
 ### Corrigido
 - Títulos com "Full HD", "HDR" ou "2160P" ficavam com um pedaço da marca (EPG 1.4.7).
+- O add-on não abria no Kodi 19.
+- Falha do painel ou da Claro TV+ apagava o catálogo ou o guia salvo.
+- "Sincronizar Tudo" falhava em plano sem filmes ou séries.
+- Ponto de retomada se perdia ao trocar de vídeo ou fechar o Kodi; agora grava a cada minuto.
+- PIN: os números não aparecem mais ao digitar, e senha com mais de 6 dígitos confere.
+- Conta com `#`, `?` ou `/` na senha não reproduzia.
 
 ### Removido
 - Agrupamento antigo pelo guia (nenhum menu usava), que juntaria afiliadas diferentes.

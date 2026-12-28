@@ -103,7 +103,11 @@ testável** sem o Kodi. Em particular `providers/xtream/client.py`,
   listagem da fonte em memória e recusa, sem ir à rede, o que não apareceu nela ("CRepository: failed read").
 - **Protocolo de sincronização é do app também**: `app/lan_sync.py` espelha `core/sync-lan` e `core/sync-model` do
   `s_Xtream_App`. Mudou um lado, mude o outro; `tests/test_lan_sync.py` e `KodiInteropTest.kt` usam o mesmo vetor.
-- **Nada de thread permanente no plugin**: ela impede o Kodi de encerrar. Trabalho contínuo fica no `service.py`.
+- **Nada de thread no plugin**: ela impede o Kodi de encerrar, e cada clique é um interpretador novo, onde trava de
+  classe não vale. Trabalho em segundo plano fica no `service.py`; o plugin só avisa, por `events.py`.
+- **Python 3.8 (Kodi 19)**: genérico como `dict[str, int]` só em anotação; `tests/test_python38.py` confere. Nada de
+  `strptime`, que falha no Kodi quando o interpretador reinicia.
+- **Mudou o schema do banco, suba `CURRENT_SCHEMA_VERSION`**: banco já pronto não roda mais a criação de tabelas.
 
 ## Teste final no Kodi (equivale ao "instalar no A23")
 
