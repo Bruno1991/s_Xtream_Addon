@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.1.1] — não publicada
+
+### Corrigido
+- Busca do `plugin.video.sxtream` e do `plugin.audio.sradio` (1.1.1): os resultados
+  não abriam porque o Kodi descarta a troca de pasta pedida enquanto outra carrega.
+- Busca de vídeo sem resultado agora avisa.
+
 ## [1.0.0] — 2026-12-27
 
 Primeira release oficial do ecossistema **sXtream para Kodi**. O código foi

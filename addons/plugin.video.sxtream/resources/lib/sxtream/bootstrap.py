@@ -332,7 +332,8 @@ def _show_section(request: Request, app: AppContainer, section: str, fanart: str
             request.url(action=action, section=section),
             icon=_icon(scope, filename),
             fanart=fanart,
-            is_folder=True,
+            # Buscar é ação: como pasta, o Kodi descartaria o Container.Update dos resultados.
+            is_folder=action != "search",
             media_type="video",
         )
 
@@ -590,15 +591,8 @@ def _show_search(request: Request, app: AppContainer, section: str, fanart: str)
     if not query:
         keyboard = xbmc.Keyboard("", "Buscar...")
         keyboard.doModal()
-        if keyboard.isConfirmed() and keyboard.getText():
+        if keyboard.isConfirmed():
             query = keyboard.getText().strip()
-            if query and request.handle >= 0:
-                import xbmcplugin
-
-                xbmcplugin.endOfDirectory(request.handle, succeeded=False)
-                search_url = request.url(action="search", section=section, query=query)
-                xbmc.executebuiltin(f"Container.Update({search_url})")
-                return
         if not query:
             if request.handle >= 0:
                 import xbmcplugin
@@ -606,8 +600,17 @@ def _show_search(request: Request, app: AppContainer, section: str, fanart: str)
                 xbmcplugin.endOfDirectory(request.handle, succeeded=False)
             return
 
+    if request.handle < 0:
+        search_url = request.url(action="search", section=section, query=query)
+        xbmc.executebuiltin(f"Container.Update({search_url})")
+        return
+
     init_directory(request.handle, content_type)
     items = app.catalog.search_media(section, query)
+    if not items:
+        from sxtream_core.notifications import notify_info
+
+        notify_info("sXtream", f"Nada encontrado para '{query}'")
     _render_media_items(request, app, section, items, fanart)
     finish_directory(request.handle, content=content_type, view_mode=view_mode)
 

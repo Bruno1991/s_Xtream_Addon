@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.sxtream" name="sXtream" version="1.1.0" provider-name="Saile">
+<addon id="plugin.video.sxtream" name="sXtream" version="1.1.1" provider-name="Saile">
   <requires>
     <import addon="xbmc.python" version="3.0.0" />
     <import addon="resource.images.sxtream" version="1.0.5" />
@@ -17,7 +17,7 @@
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
     <source>https://github.com/Bruno1991/s_Xtream_Addon</source>
-    <news>1.1.0 - Novo icone sTv e visualizacao InfoWall aplicada em todo o add-on.</news>
+    <news>1.1.1 - Corrige a busca, que nao abria os resultados.</news>
     <assets>
       <icon>icon.png</icon>
       <fanart>fanart.jpg</fanart>

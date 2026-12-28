@@ -323,6 +323,8 @@ def show_home(
             "Pesquise em tempo real em mais de 100.000 rádios de todo o planeta "
             "por nome, cidade ou frequência."
         ),
+        # Ação: como pasta, o Kodi descartaria o Container.Update dos resultados.
+        is_folder=False,
     )
 
     fav_count = len(favorites.get_all())
@@ -558,19 +560,18 @@ def handle_search(
         query = dialog.input(
             "Buscar Rádio (Nome, Cidade ou Frequência):",
             type=xbmcgui.INPUT_ALPHANUM,
-        )
-        if query and request.handle >= 0:
-            import xbmc
-            import xbmcplugin
-
-            xbmcplugin.endOfDirectory(request.handle, succeeded=False)
-            xbmc.executebuiltin(f"Container.Update({request.url(action='search', query=query)})")
-            return
+        ).strip()
     if not query:
         if request.handle >= 0:
             import xbmcplugin
 
             xbmcplugin.endOfDirectory(request.handle, succeeded=False)
+        return
+
+    if request.handle < 0:
+        import xbmc
+
+        xbmc.executebuiltin(f"Container.Update({request.url(action='search', query=query)})")
         return
 
     results = catalog.search(query)
