@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
-## [1.1.1] — não publicada
+## [1.1.1] — 2026-12-28
 
 ### Corrigido
 - Busca do `plugin.video.sxtream` e do `plugin.audio.sradio` (1.1.1): os resultados
