@@ -61,6 +61,6 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 
 ## Observações
 
-- O TMDB saiu do add-on: capas, fundos e sinopses vêm só do servidor. A chave continua no histórico do git e nos ZIPs
+- O TMDB saiu do add-on: capas, fundos e sinopses vêm só do servidor. A chave continua no histórico do git
   até a 1.2.1; para invalidá-la, é preciso apagá-la na conta do TMDB.
 - Dependências: nenhuma externa (só a stdlib).
