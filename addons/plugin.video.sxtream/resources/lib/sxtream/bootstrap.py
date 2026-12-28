@@ -403,10 +403,23 @@ def _show_category(
         category = app.live_category(category_id)
         for member in category.members:
             ensure_streams_loaded(app, section, member.category_id)
-        items = app.live_channels_in(category)
+        channels = {variants[0].item_id: variants for variants in app.live_channels_in(category)}
+        items = [variants[0] for variants in channels.values()]
     else:
         ensure_streams_loaded(app, section, category_id)
         items = app.catalog.get_media_items(section, category_id)
+
+    shown: Sequence[MediaItem] | None = items
+    if not adult:  # título adulto em categoria comum
+        link = {
+            "action": "category",
+            "section": section,
+            "category_id": category_id,
+            "category_name": category_name,
+        }
+        shown = _lock_adult(request, app, section, items, fanart, link)
+        if shown is None:
+            return
 
     if not items:
         add_folder(
@@ -419,11 +432,16 @@ def _show_category(
             media_type="video",
         )
     elif section == "live":
-        _render_live_channels(request, app, items, fanart)
+        _render_live_channels(request, app, [channels[item.item_id] for item in shown], fanart)
     else:
-        _render_media_items(request, app, section, items, fanart)
+        _render_media_items(request, app, section, shown, fanart)
 
-    finish_directory(request.handle, content=content_type, view_mode=view_mode, cache=not adult)
+    finish_directory(
+        request.handle,
+        content=content_type,
+        view_mode=view_mode,
+        cache=not (adult or _wants_adult(request)),
+    )
 
 
 def _show_series_seasons(
@@ -631,11 +649,14 @@ def _lock_adult(
 ) -> Sequence[MediaItem] | None:
     """Troca os títulos adultos por um item com cadeado, que os mostra depois do PIN.
 
-    Devolve o que a lista deve mostrar, ou ``None`` se o PIN não foi confirmado.
+    Devolve o que a lista deve mostrar, ou ``None`` se o PIN não foi confirmado. No Kids o
+    conteúdo adulto nem é citado.
     """
     from sxtream.ui.directory import add_folder
 
     visible, adult = app.split_adult(section, items)
+    if app.is_kids:
+        return visible
     if _wants_adult(request):
         import xbmcaddon
 

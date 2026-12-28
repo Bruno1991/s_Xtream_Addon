@@ -42,9 +42,10 @@ class BuscaTest(unittest.TestCase):
 
     def buscar_video(self, handle, **params):
         app = mock.MagicMock(preferred_view_mode=54)
-        app.catalog.search_media.return_value = []
+        app.search.return_value = []
+        app.split_adult.return_value = ([], [])
         sxtream._show_search(Request(VIDEO, handle, params), app, "vod", "")
-        return app.catalog.search_media
+        return app.search
 
     def buscar_radio(self, handle, **params):
         catalogo = mock.MagicMock()
@@ -73,7 +74,7 @@ class BuscaTest(unittest.TestCase):
 
     def test_aberta_como_pasta_lista_na_mesma_chamada(self):
         self.digitar("matrix")
-        self.buscar_video(7).assert_called_once_with("vod", "matrix", limit=100)
+        self.buscar_video(7).assert_called_once_with("vod", "matrix")
         self.assertTrue(self.plugin.endOfDirectory.call_args.kwargs["succeeded"])
         busca, lista = self.buscar_radio(7)
         busca.assert_called_once_with("matrix")
@@ -89,7 +90,7 @@ class BuscaTest(unittest.TestCase):
 
     def test_item_buscar_nao_e_pasta(self):
         app = mock.MagicMock(preferred_view_mode=54)
-        app.catalog.get_categories.return_value = []
+        app.categories.return_value = []
         with mock.patch.object(sxtream, "ensure_categories_loaded"):
             sxtream._show_section(Request(VIDEO, 7, {}), app, "vod", "")
         favoritos = mock.MagicMock()

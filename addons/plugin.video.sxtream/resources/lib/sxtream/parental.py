@@ -6,36 +6,6 @@ import re
 import unicodedata
 
 PIN_DIGITS = 4
-RESTRICTED_KEYWORDS = [
-    "xxx",
-    "adulto",
-    "adultos",
-    "adult",
-    "adults",
-    "+18",
-    "18+",
-    "18 +",
-    "porn",
-    "porno",
-    "erotico",
-    "erotica",
-    "eroticos",
-    "eroticas",
-    "for adults",
-    "playboy",
-    "sexy",
-    "hot",
-    "venus",
-    "red light",
-    "redlight",
-    "prive",
-    "sensual",
-    "hentai",
-    "hustler",
-    "brazzers",
-    "penthouse",
-    "manpack",
-]
 
 
 def _normalize_text(text: str) -> str:
@@ -47,21 +17,19 @@ def _normalize_text(text: str) -> str:
     return ascii_text.lower()
 
 
-_WORD_BOUNDARY_PATTERNS = [
-    re.compile(r"(?:^|\W|_)" + re.escape(kw) + r"(?:$|\W|_)", re.IGNORECASE)
-    for kw in RESTRICTED_KEYWORDS
-]
+# Mesmas regras do app (AdultText.kt). Sem palavras soltas como "hot" ou "sexy": escondiam
+# Hot Wheels e Red Hot Chili Peppers. "Adult Swim" é desenho.
+_ADULT_WORDS = re.compile(
+    r"(?<![^\W_])(?:adult(?!\s*swim)(?:[oa]s?|s)?|xxx|porn\w*|erotic\w*|onlyfans|playboy|"
+    r"sexy\s*hot|hentai|brazzers)(?![^\W_])"
+)
+_ADULT_AGE = re.compile(r"(?<!\d)(?:\+\s?18|18\s?\+)(?!\d)")
 
 
-def is_restricted(
-    name: str = "", plot: str = "", category_name: str = "", tmdb_adult: bool = False
-) -> bool:
-    """Verifica se o conteúdo ou categoria possui classificação restrita/adulta."""
-    if tmdb_adult:
-        return True
-
-    text_to_check = _normalize_text(f"{name} {category_name} {plot}")
-    return any(pattern.search(text_to_check) for pattern in _WORD_BOUNDARY_PATTERNS)
+def is_restricted(name: str = "", category_name: str = "") -> bool:
+    """Conteúdo adulto pelo nome do título ou da categoria."""
+    text = _normalize_text(f"{name} {category_name}")
+    return bool(_ADULT_WORDS.search(text) or _ADULT_AGE.search(text))
 
 
 _KIDS_CATEGORY = re.compile(
@@ -83,16 +51,19 @@ def _is_valid_pin(pin: str) -> bool:
 
 
 def _saved_pin(addon: object) -> str:
-    """PIN salvo; o que tem letras não serve, porque o teclado do Kodi só digita números."""
-    pin = str(addon.getSetting("parental_pin") or "").strip()
-    return pin if re.fullmatch(r"[0-9]+", pin) else ""
+    return str(addon.getSetting("parental_pin") or "").strip()
 
 
-def _ask_pin(heading: str) -> str:
+def _ask_pin(heading: str, saved: str = "") -> str:
+    """Pede o PIN sem mostrar o que é digitado; senha antiga com letras usa o outro teclado."""
     import xbmcgui
 
+    dialog = xbmcgui.Dialog()
+    if saved and not saved.isdigit():
+        hidden = xbmcgui.ALPHANUM_HIDE_INPUT
+        return str(dialog.input(heading, type=xbmcgui.INPUT_ALPHANUM, option=hidden)).strip()
     # numeric(tipo, título, valor inicial, esconder o que é digitado)
-    return str(xbmcgui.Dialog().numeric(0, heading, "", True) or "").strip()
+    return str(dialog.numeric(0, heading, "", True) or "").strip()
 
 
 def create_pin(addon: object) -> bool:
@@ -119,7 +90,7 @@ def verify_parental_pin(addon: object, reason: str = "Conteúdo Restrito") -> bo
     saved = _saved_pin(addon)
     if not saved:
         return create_pin(addon)
-    entered = _ask_pin(f"Digite o PIN ({reason})")
+    entered = _ask_pin(f"Digite o PIN ({reason})", saved)
     if not entered:
         return False
     # Até a 1.2.1 o PIN criado era cortado em 6 dígitos, sem avisar.

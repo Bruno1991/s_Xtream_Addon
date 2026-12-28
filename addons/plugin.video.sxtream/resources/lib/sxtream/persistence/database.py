@@ -237,6 +237,7 @@ class Database:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.fts_available = False
+        self.account = ""
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -396,30 +397,100 @@ class Database:
         _ensure_covering_indexes(connection)
 
 
-def open_account_database(folder: str | Path, username: str, password: str) -> Database:
+_FIRST_DATABASE = "sxtream.db"
+_ACCOUNT_KEY = "account"
+
+
+def _fingerprints(username: str, password: str, server: str) -> list[str]:
+    return [
+        sha256(f"sxtream|{value}".encode()).hexdigest()[:16]
+        for value in (username, f"{username}|{password}", server.lower().rstrip("/"))
+    ]
+
+
+def is_same_account(saved: str, account: str) -> bool:
+    """Mesmo usuário e, além dele, a mesma senha ou o mesmo endereço.
+
+    Assim trocar só a senha ou só o endereço não perde os favoritos, e usuários iguais em
+    provedores diferentes não se misturam.
+    """
+    ours, theirs = account.split("|"), saved.split("|")
+    return len(ours) == len(theirs) == 3 and (
+        ours[0] == theirs[0] and (ours[1] == theirs[1] or ours[2] == theirs[2])
+    )
+
+
+def account_databases(folder: str | Path) -> list[Path]:
+    """Bancos de todas as contas já usadas no aparelho, o original primeiro."""
+    root = Path(folder)
+    return [root / _FIRST_DATABASE, *sorted(root.glob("sxtream-*.db"))]
+
+
+def _saved_account(database: Database) -> str:
+    row = None
+    # Sem a tabela, o arquivo está sendo criado agora por outro processo.
+    with suppress(sqlite3.OperationalError), database.connect() as connection:
+        row = connection.execute(
+            "SELECT value FROM user_preferences WHERE key = ?", (_ACCOUNT_KEY,)
+        ).fetchone()
+    return str(row["value"]) if row else ""
+
+
+def open_account_database(
+    folder: str | Path, username: str, password: str, server: str
+) -> Database:
     """Banco da conta: cada uma tem catálogo, favoritos e progresso próprios.
 
     ``sxtream.db`` fica com a primeira conta que o usar, o que preserva os dados de quem já
-    tinha o add-on. A conta é o usuário e a senha, como na sincronização: o endereço pode mudar.
+    tinha o add-on.
     """
-    account = ""
-    if username and password:
-        account = sha256(f"sxtream|{username}|{password}".encode()).hexdigest()[:16]
-
-    first = Database(Path(folder) / "sxtream.db")
+    account = "|".join(_fingerprints(username, password, server)) if username and password else ""
+    first = Database(Path(folder) / _FIRST_DATABASE)
     first.initialize()
-    with first.connect() as connection:
-        query = "SELECT value FROM user_preferences WHERE key = 'account'"
-        owner = connection.execute(query).fetchone()
-        if owner is None and account:
+    saved = _saved_account(first)
+    if not saved and account:
+        with first.connect() as connection:
             # OR IGNORE: o serviço e o plugin podem chegar aqui juntos.
             connection.execute(
-                "INSERT OR IGNORE INTO user_preferences (key, value) VALUES ('account', ?)",
-                (account,),
+                "INSERT OR IGNORE INTO user_preferences (key, value) VALUES (?, ?)",
+                (_ACCOUNT_KEY, account),
             )
-            owner = connection.execute(query).fetchone()
-    if owner is None or owner["value"] == account:
+        saved = _saved_account(first)
+    if saved == account:
+        first.account = account
         return first
-    database = Database(Path(folder) / f"sxtream-{account or 'sem-conta'}.db")
+
+    database = None
+    if account:
+        known = {path: _saved_account(Database(path)) for path in account_databases(folder)}
+        matches = [path for path, other in known.items() if is_same_account(other, account)]
+        exact = [path for path in matches if known[path] == account]
+        if matches:
+            database = Database((exact or matches)[0])
+    if database is None:
+        name = account.replace("|", "")[:32] or "sem-conta"
+        database = Database(Path(folder) / f"sxtream-{name}.db")
     database.initialize()
+    if account and _saved_account(database) != account:
+        with database.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO user_preferences (key, value) VALUES (?, ?)",
+                (_ACCOUNT_KEY, account),
+            )
+    database.account = account
     return database
+
+
+def clear_catalogs(folder: str | Path) -> None:
+    """Apaga o catálogo de todas as contas do aparelho; favoritos e progresso ficam."""
+    for path in account_databases(folder):
+        if not path.exists():
+            continue
+        database = Database(path)
+        database.initialize()
+        with database.connect() as connection:
+            for table in ("categories", "media_items", "catalog_sync_state", "tmdb_season_cache"):
+                connection.execute(f"DELETE FROM {table}")
+            connection.commit()
+            with suppress(sqlite3.Error):  # em uso: o espaço é devolvido na próxima limpeza
+                connection.execute("VACUUM")

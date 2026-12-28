@@ -10,10 +10,12 @@ from urllib.parse import parse_qsl
 
 import conftest_paths  # noqa: F401
 from sxtream import parental
+from sxtream.app.backup import apply_import_payload, backup_filename, build_export_payload
+from sxtream.app.services import AppContainer
 from sxtream.app.sync import _parse_streams
 from sxtream.app.sync_state import apply_snapshot, build_snapshot
 from sxtream.domain.models import KIDS_PROFILE, Category
-from sxtream.persistence.database import Database, open_account_database
+from sxtream.persistence.database import Database, clear_catalogs, open_account_database
 from sxtream.persistence.repository import CatalogRepository
 
 
@@ -23,8 +25,8 @@ class ContaTest(unittest.TestCase):
         self.addCleanup(pasta.cleanup)
         self.pasta = pasta.name
 
-    def favoritos(self, usuario, senha="s"):
-        return CatalogRepository(open_account_database(self.pasta, usuario, senha))
+    def favoritos(self, usuario, senha="s", servidor="http://um"):
+        return CatalogRepository(open_account_database(self.pasta, usuario, senha, servidor))
 
     def test_cada_conta_tem_os_seus_favoritos(self):
         self.favoritos("ana").add_favorite("vod", "1")
@@ -33,6 +35,51 @@ class ContaTest(unittest.TestCase):
         self.assertEqual(self.favoritos("ana").get_favorite_ids("vod"), ["1"])
         self.assertEqual(self.favoritos("bia").get_favorite_ids("vod"), ["2"])
         self.assertEqual(self.favoritos("", "").get_favorite_ids("vod"), [])
+
+    def test_trocar_a_senha_ou_o_endereco_nao_perde_os_favoritos(self):
+        for usuario in ("ana", "bia"):  # a primeira usa sxtream.db; a segunda, outro arquivo
+            self.favoritos(usuario).add_favorite("vod", usuario)
+            for mudou in ({"senha": "s2"}, {"senha": "s2", "servidor": "http://dois"}):
+                self.assertEqual(
+                    self.favoritos(usuario, **mudou).get_favorite_ids("vod"), [usuario]
+                )
+        # Mesmo nome de usuário em outro provedor é outra conta.
+        outra = self.favoritos("ana", "x", "http://outro-provedor")
+        self.assertEqual(outra.get_favorite_ids("vod"), [])
+        self.assertEqual(len(os.listdir(self.pasta)), 3)
+
+    def test_limpar_apaga_so_o_catalogo_e_de_todas_as_contas(self):
+        itens = _parse_streams("vod", 1, [{"stream_id": 1, "name": "F"}])
+        for usuario in ("ana", "bia"):
+            catalogo = self.favoritos(usuario)
+            catalogo.upsert_media_items(itens)
+            catalogo.add_favorite("vod", "1")
+        clear_catalogs(self.pasta)
+        for usuario in ("ana", "bia"):
+            catalogo = self.favoritos(usuario)
+            self.assertFalse(catalogo.has_media_items("vod"))
+            self.assertEqual(catalogo.get_favorite_ids("vod"), ["1"])
+
+    def test_backup_leva_os_dois_perfis_e_nao_entra_em_outra_conta(self):
+        def app(usuario):
+            return AppContainer(
+                {"profile_path": self.pasta, "xtream_username": usuario, "xtream_password": "s"}
+            )
+
+        ana, bia = app("ana"), app("bia")
+        ana.catalog.add_favorite("vod", "1")
+        CatalogRepository(ana.database, KIDS_PROFILE).add_favorite("vod", "2")
+        backup = build_export_payload(ana)
+        self.assertNotEqual(backup_filename(ana), backup_filename(bia))
+        with self.assertRaises(ValueError):
+            apply_import_payload(bia, backup)
+        for item_id, perfil in (("1", "main"), ("2", KIDS_PROFILE)):
+            CatalogRepository(ana.database, perfil).toggle_favorite("vod", item_id)
+        self.assertEqual(apply_import_payload(ana, backup), 2)
+        kids = CatalogRepository(ana.database, KIDS_PROFILE)
+        self.assertEqual(kids.get_favorite_ids("vod"), ["2"])
+        del backup["account"]  # arquivo da 1.2.1
+        self.assertEqual(apply_import_payload(bia, backup), 2)
 
     def test_quem_ja_tinha_o_addon_nao_perde_nada(self):
         antigo = Database(os.path.join(self.pasta, "sxtream.db"))
@@ -63,7 +110,7 @@ class ContaTest(unittest.TestCase):
         self.assertFalse([nome for nome in tabelas if nome.endswith("_v8")])
 
     def test_perfil_kids_nao_entra_na_sincronizacao(self):
-        banco = open_account_database(self.pasta, "ana", "s")
+        banco = open_account_database(self.pasta, "ana", "s", "http://um")
         kids, principal = CatalogRepository(banco, KIDS_PROFILE), CatalogRepository(banco)
         principal.upsert_media_items(
             _parse_streams("vod", 1, [{"stream_id": n, "name": f"F{n}"} for n in (1, 2)])
@@ -125,7 +172,9 @@ class NavegacaoTest(unittest.TestCase):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.kodi = Kodi(pasta.name)
-        catalogo = CatalogRepository(open_account_database(pasta.name, "ana", "s"))
+        catalogo = CatalogRepository(
+            open_account_database(pasta.name, "ana", "s", "http://painel.exemplo")
+        )
         for tipo in ("vod", "series"):
             catalogo.upsert_categories(
                 [
@@ -142,6 +191,7 @@ class NavegacaoTest(unittest.TestCase):
                         {"stream_id": 11, "name": "Aventura Kids", "category_id": "1"},
                         {"stream_id": 12, "name": "Aventura Final", "category_id": "2"},
                         {"stream_id": 13, "name": "Aventura Noturna", "category_id": "3"},
+                        {"stream_id": 14, "name": "Filme XXX", "category_id": "1"},
                     ],
                 )
             )
@@ -165,6 +215,17 @@ class NavegacaoTest(unittest.TestCase):
             self.kodi.digitar = ["1234"]
             self.assertEqual(list(self.kodi.abrir(**link)), ["Aventura Noturna"])
             self.assertFalse(self.kodi.cache)
+
+    def test_titulo_adulto_em_categoria_comum(self):
+        self.kodi.ajustes["parental_pin"] = "1234"
+        link = {"action": "category", "section": "vod", "category_id": "1"}
+        lista = self.kodi.abrir(**link)
+        self.assertEqual(set(lista), {"Conteúdo adulto (1)", "Aventura Kids"})
+        self.kodi.digitar = ["1234"]
+        self.assertEqual(list(self.kodi.abrir(**lista["Conteúdo adulto (1)"])), ["Filme XXX"])
+        self.entrar_no_kids()
+        self.assertEqual(list(self.kodi.abrir(**link)), ["Aventura Kids"])
+        self.assertEqual(self.kodi.abrir(action="search", section="vod", query="xxx"), {})
 
     def test_categoria_adulta_nao_fica_no_cache(self):
         self.kodi.ajustes["parental_pin"] = "1234"
@@ -282,6 +343,19 @@ class PinTest(unittest.TestCase):
         self.assertEqual(self.executar(conferir, "123456", "12345678", ""), (True, "123456"))
         self.assertEqual(self.executar(conferir, "123456", "654321"), (False, "123456"))
 
+    def test_senha_antiga_com_letras_continua_valendo(self):
+        gui = mock.MagicMock()
+        gui.Dialog.return_value.input.return_value = "errada"
+        addon = mock.Mock()
+        addon.getSetting.return_value = "abc123"
+        with mock.patch.dict(sys.modules, {"xbmcgui": gui, "xbmc": mock.MagicMock()}):
+            self.assertFalse(parental.verify_settings_access(addon))
+            addon.setSetting.assert_not_called()
+            gui.Dialog.return_value.input.return_value = "abc123"
+            gui.Dialog.return_value.numeric.return_value = "4321"
+            self.assertTrue(parental.verify_parental_pin(addon))
+        addon.setSetting.assert_called_once_with("parental_pin", "4321")
+
     def test_trocar(self):
         trocar = parental.change_pin
         self.assertEqual(self.executar(trocar, "1234", "1234", "4321", "4321")[1], "4321")
@@ -289,8 +363,22 @@ class PinTest(unittest.TestCase):
         self.assertEqual(self.executar(trocar, "", "4321", "4321")[1], "4321")
 
 
-class CategoriaKidsTest(unittest.TestCase):
-    def test_regra_do_app(self):
+class RegraDeConteudoTest(unittest.TestCase):
+    def test_adulto_igual_ao_app(self):
+        for nome in (
+            "Adultos",
+            "Canais Adultos +18",
+            "18 +",
+            "XXX",
+            "Erótico",
+            "Pornô",
+            "Sexy Hot",
+        ):
+            self.assertTrue(parental.is_restricted(nome), nome)
+        for nome in ("Hot Wheels City", "Red Hot Chili Peppers", "Vênus", "Adult Swim"):
+            self.assertFalse(parental.is_restricted(nome), nome)
+
+    def test_categoria_kids(self):
         for nome in ("Canais | Infantil", "Animação", "DISNEY+", "Animes", "Crianças"):
             self.assertTrue(parental.is_kids_category(nome), nome)
         for nome in ("Ação", "Esportes", "Hentai Animes +18", "Adultos | Desenhos", ""):

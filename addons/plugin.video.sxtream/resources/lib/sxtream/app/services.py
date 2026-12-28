@@ -70,6 +70,7 @@ class AppContainer:
                 self.settings.get("profile_path", ""),
                 self.settings.get("xtream_username", "").strip(),
                 self.settings.get("xtream_password", "").strip(),
+                self.settings.get("xtream_url", "").strip(),
             )
         return self._database
 

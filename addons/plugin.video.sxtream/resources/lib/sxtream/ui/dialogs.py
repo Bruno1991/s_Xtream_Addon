@@ -43,8 +43,9 @@ def show_sync_dialog(app: AppContainer) -> None:
         sanitize_error_message,
     )
 
-    from sxtream.app.backup import apply_import_payload, build_export_payload
+    from sxtream.app.backup import apply_import_payload, backup_filename, build_export_payload
     from sxtream.app.sync import sync_full_catalog
+    from sxtream.persistence.database import clear_catalogs
 
     options = [
         "Sincronizar Tudo (Catálogo + EPG)",
@@ -153,21 +154,21 @@ def show_sync_dialog(app: AppContainer) -> None:
             return
 
         export_data = build_export_payload(app)
-        export_file = os.path.join(profile_path, "stv_backup.json")
+        export_file = os.path.join(profile_path, backup_filename(app))
         try:
             with open(export_file, "w", encoding="utf-8") as f:
                 json.dump(export_data, f, indent=2, ensure_ascii=False)
-            notify_success("sXtream", "Backup salvo em stv_backup.json")
+            notify_success("sXtream", f"Backup salvo em {backup_filename(app)}")
         except Exception as exc:
             notify_error("sXtream", f"Erro ao exportar: {sanitize_error_message(exc)}")
 
     elif choice == 5:
         profile_path = app.settings.get("profile_path", "")
-        export_file = os.path.join(profile_path, "stv_backup.json")
+        export_file = os.path.join(profile_path, backup_filename(app))
         if not os.path.exists(export_file):
             dialog.ok(
                 "sXtream — Importar Dados",
-                "Nenhum arquivo stv_backup.json encontrado na pasta de perfil.",
+                f"Nenhum arquivo {backup_filename(app)} encontrado na pasta de perfil.",
             )
             return
 
@@ -183,15 +184,12 @@ def show_sync_dialog(app: AppContainer) -> None:
     elif choice == 6:
         confirm = dialog.yesno(
             "sXtream — Limpar Cache",
-            "Deseja apagar todo o catálogo local e forçar novo download?",
+            "Apagar o catálogo salvo de todas as contas deste aparelho e baixar de novo?\n"
+            "Os favoritos e o progresso ficam.",
         )
         if confirm:
             try:
-                with app.database.connect() as conn:
-                    conn.execute("DELETE FROM categories")
-                    conn.execute("DELETE FROM media_items")
-                    conn.execute("DELETE FROM catalog_sync_state")
-                    conn.execute("DELETE FROM tmdb_season_cache")
+                clear_catalogs(app.settings.get("profile_path", ""))
                 app.epg.clear("")
                 notify_success("sXtream", "Catálogo local limpo com sucesso!")
                 xbmc.executebuiltin("Container.Refresh")
