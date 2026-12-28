@@ -19,9 +19,9 @@ Cada lote = 1 commit local `refactor(area): lote N` ou `style: lote N`. Testes +
       churn sem ganho); `except` defensivo mantido (intencional).
 - [x] **Lote 5 — Estrutura de arquivos:** já é a exigida pelo Kodi; sem mudanças.
 - [ ] **Lote 6 — Arquitetura e contratos (revisão manual, item a item):**
-      - Dividir `sxtream/bootstrap.py` (868 linhas) em sub-módulos por ação de
+      - Dividir `sxtream/bootstrap.py` (963 linhas) em sub-módulos por ação de
         navegação (não mudar o contrato `plugin://`/actions).
-      - Avaliar `sradio/bootstrap.py` (599) e `sxtream_epg/normalizer.py` (594).
+      - Avaliar `sradio/bootstrap.py` (608) e `sxtream_epg/normalizer.py` (605).
       - **Não executar sem aprovação item a item.**
 
 > **Lote 6 adiado:** executar só depois de validar o estado atual dentro do Kodi

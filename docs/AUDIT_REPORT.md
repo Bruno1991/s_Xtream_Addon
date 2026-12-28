@@ -1,8 +1,9 @@
 # Relatório de Auditoria
 
-Data: 2026-12-28 | Escopo: repositório inteiro | Foco: tudo | Commit auditado: `dbed48e`
+Data: 2026-12-28 | Escopo: repositório inteiro | Foco: tudo | Commit auditado: `dbed48e`; segunda passada sobre contas, Perfil Kids e PIN
 
-Todos os achados são anteriores à 1.3.0. As correções marcadas entram nela.
+As correções marcadas entram na 1.3.0. A-22 nasceu e foi corrigido antes de ela ser publicada; os demais são
+anteriores a ela.
 
 ## Resumo
 
@@ -10,10 +11,10 @@ Todos os achados são anteriores à 1.3.0. As correções marcadas entram nela.
 |---|---|---|---|---|
 | Crítica | 1 | 1 | 0 | 0 |
 | Alta | 3 | 3 | 0 | 0 |
-| Média | 9 | 6 | 2 | 1 |
+| Média | 11 | 9 | 2 | 0 |
 | Baixa | 8 | 2 | 0 | 6 |
 
-Verificações depois das correções: 85 testes em Python 3.12 e 3.8 (o do Kodi 19), `ruff` limpo e
+Verificações depois das correções: 106 testes em Python 3.12 e 3.8 (o do Kodi 19), `ruff` limpo e
 navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dentro do Kodi ainda.**
 
 ## Corrigidos
@@ -32,12 +33,15 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 | A-13 | Média | Três catálogos na memória ao mesmo tempo | `a204469` |
 | A-14 | Baixa | Senha com `#`, `?` ou `/` gerava endereço de reprodução inválido | `72dbfd5` |
 | A-21 | Baixa | `publicar.py` aceitava publicar com mudanças fora do GitHub | `72dbfd5` |
+| A-08 | Média | Trocar de conta mantinha catálogo, favoritos e progresso da anterior: agora há um banco por conta | `ba2ff2f` |
+| A-22 | Média | O backup levava um hash simples do usuário e da senha: senha fraca seria descoberta a partir do arquivo | `74503ec` |
+| A-23 | Média | Episódio de série adulta com título neutro, aberto por atalho do Kodi, tocava sem PIN | `74503ec` |
 
 ## Corrigidos em parte
 
 ### [A-11] PIN — Média
 - [x] Os números não aparecem mais ao digitar; senha com mais de 6 dígitos passa a conferir.
-- [ ] Busca e favoritos ainda **listam** títulos adultos sem pedir o PIN (abrir e tocar pedem).
+- [x] Busca, favoritos e categorias comuns escondem títulos adultos atrás de um item com cadeado (`ba2ff2f`, `eb7c544`).
 - [ ] "Configurar", no menu do próprio Kodi, abre os ajustes sem PIN. O Kodi não deixa o add-on
   interceptar; a saída seria guardar o PIN fora dos ajustes.
 
@@ -49,7 +53,6 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 
 | Nº | Severidade | Problema | Correção sugerida |
 |---|---|---|---|
-| A-08 | Média | Trocar de conta mantém catálogo, favoritos e progresso da anterior | Decidir: apagar ao trocar ou separar por conta |
 | A-15 | Baixa | O modo de visualização das configurações não tem efeito | Mantido: o InfoWall forçado foi pedido do usuário. Retirar a opção dos ajustes |
 | A-16 | Baixa | Aparelho com relógio adiantado vence sempre no progresso | Limitar a data recebida à hora local |
 | A-17 | Baixa | Conexões mudas na rede local atrasam a resposta do serviço | Prazo menor por conexão |
@@ -59,6 +62,8 @@ navegação simulada sobre uma cópia do catálogo real. **Nada foi testado dent
 
 ## Observações
 
+- A regra de conteúdo adulto passou a ser a do app, mais curta que a da 1.2.1. Nomes como "Hustler" e "Penthouse", fora
+  de categoria adulta, não pedem mais PIN. Decisão do dono: incluir essas marcas no app e no add-on.
 - A chave TMDB está no código (`providers/tmdb/client.py`) e o repositório é público. É de leitura,
   mas pode ser bloqueada por abuso de terceiros. Decisão do dono: criar outra ou pedir nas configurações.
 - Dependências: nenhuma externa (só a stdlib).

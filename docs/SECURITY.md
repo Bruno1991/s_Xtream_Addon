@@ -14,6 +14,17 @@ Postura de segurança do ecossistema e decisões registradas. Resumo das regras 
   `sxtream_core.notifications.sanitize_error_message`, que remove URLs, pares
   `chave=valor` sensíveis e caminhos locais. Coberto por teste.
 
+## Contas, perfis e PIN
+
+- Cada conta tem o próprio banco. A marca que liga o banco à conta fica só dentro dele; o nome do arquivo é um número,
+  porque aparece na tela.
+- O **backup** pode sair do aparelho. Ele leva só os favoritos e uma marca do **usuário** (PBKDF2 com sal aleatório por
+  arquivo), que impede restaurar em outra conta. Nada derivado da senha ou do endereço entra nele.
+- No **Perfil Kids**, `bootstrap._kids_can_open` confere todo link no banco; item desconhecido é negado. Sair, abrir os
+  ajustes e sincronizar pedem o PIN.
+- **Limite conhecido**: o PIN é uma barreira para crianças, não um cofre. Ele fica nos ajustes do Kodi em texto, e o
+  "Configurar" do próprio Kodi abre os ajustes do add-on sem pedi-lo.
+
 ## TLS
 
 - Todo cliente HTTP **verifica o certificado por padrão**
