@@ -24,7 +24,7 @@
       </assets>
     </extension>
   </addon>
-  <addon id="plugin.video.sxtream" name="sXtream" version="1.2.0" provider-name="Saile">
+  <addon id="plugin.video.sxtream" name="sXtream" version="1.2.1" provider-name="Saile">
     <requires>
       <import addon="xbmc.python" version="3.0.0" />
       <import addon="resource.images.sxtream" version="1.0.5" />
