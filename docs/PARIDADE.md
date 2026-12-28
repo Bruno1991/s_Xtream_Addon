@@ -4,8 +4,8 @@ Meta de produto: o add-on do Kodi (`s_Xtream_Addon`) e o app Android
 (`../s_Xtream_App`) devem oferecer **as mesmas funcionalidades**, cada um com as
 particularidades da sua plataforma (navegação do Kodi vs. UI nativa Android).
 
-> Levantada no código em 28/12/2026 (add-on 1.3.0 e app na `main`, ainda não publicado: a
-> última versão do app é a 1.2.3); não é validação em aparelho. Legenda: ✅ existe · 🟡 parcial · ⬜ não existe.
+> Levantada no código em 28/12/2026 (add-on 1.3.0 e app 1.3.0); não é validação em
+> aparelho. Legenda: ✅ existe · 🟡 parcial · ⬜ não existe.
 
 ## Matriz de funcionalidades
 
